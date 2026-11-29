@@ -19,3 +19,12 @@ Metrofy v2 uses **Koin**, not Hilt. Any Metrofy-specific Spotify services, repos
 ## Upstream services
 
 Metrofy must not use MetrolistGroup's Sentry project or updater endpoints. Sentry initialization/reporting and the upstream updater are disabled in this branch. Keep them disabled unless Metrofy-owned endpoints and an explicit opt-in decision are introduced.
+
+## Phase 2a: Spotify foundation
+
+- The legacy `:spotify` Kotlin/JVM module is included as `:spotify` and consumed by `:androidApp`.
+- The module compiles with the Java 25 toolchain while emitting JVM 21 bytecode for Android compatibility.
+- Android Spotify services are registered in `spotifyModule` using Koin; do not introduce Hilt.
+- Spotify sign-in uses OAuth Authorization Code with PKCE and the redirect URI `metrofy://spotify/callback`.
+- Register that exact redirect URI in the Spotify Developer Dashboard and provide the public client ID as `SPOTIFY_CLIENT_ID` (local environment for local builds; GitHub Actions repository secret for CI builds). Builds without it remain compilable but the Connect button is disabled.
+- Spotify matching/profile data and OAuth tokens are stored locally. Do not add Qobuz, Smart Shuffle, lyrics widgets, Music Alarm, or AI services in Phase 2a.
