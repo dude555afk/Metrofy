@@ -52,6 +52,7 @@ import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.OnboardingDestination
 import com.metrolist.android.onboarding.OnboardingScreen
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.spotify.SpotifyOAuthManager
 import com.metrolist.android.playback.playbackAudioQuality
 import com.metrolist.android.playback.prefetchIncomingAudio
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
@@ -225,6 +226,7 @@ class MainActivity : ComponentActivity() {
                     return@run
                 }
                 consumeDiscordCallback(intent)
+                consumeSpotifyCallback(intent)
                 app.restoreDeviceConnectIfEnabled()
                 prepareIncomingPlayback()
                 showContent()
@@ -382,7 +384,10 @@ class MainActivity : ComponentActivity() {
         incomingIntentState.value = intent
         lifecycleScope.launch {
             if (!awaitStartup()) return@launch
-            (application as App).recovery.run { consumeDiscordCallback(intent) }
+            (application as App).recovery.run {
+                consumeDiscordCallback(intent)
+                consumeSpotifyCallback(intent)
+            }
         }
     }
 
@@ -395,6 +400,18 @@ class MainActivity : ComponentActivity() {
         } catch (error: Throwable) {
             if (error !is CancellationException) app.recovery.capture(error)
             false
+        }
+    }
+
+    private suspend fun consumeSpotifyCallback(callback: Intent) {
+        val callbackUri = callback.data ?: return
+        try {
+            if (get<SpotifyOAuthManager>().handleCallback(callbackUri)) {
+                incomingIntentState.value = null
+                setIntent(Intent(this, MainActivity::class.java))
+            }
+        } catch (error: Exception) {
+            Log.e("SpotifyOAuth", "Unable to complete Spotify authorization callback", error)
         }
     }
 
