@@ -357,6 +357,7 @@ fun SettingsScreen(
                 add(SettingsPageId.PLAYBACK_BENCHMARK)
             }
             add(SettingsPageId.ANDROID_AUTO)
+            add(SettingsPageId.SPOTIFY)
         }
 
     fun openSupportedLinks() {
@@ -500,7 +501,10 @@ fun SettingsScreen(
                             LocalViewModelStoreOwner provides rememberViewModelStoreOwner(page, pageViewModels),
                         ) {
                             when (page) {
-                                SettingsPageId.ANDROID_AUTO -> {
+                                SettingsPageId.SPOTIFY -> {
+                                com.metrolist.android.spotify.SpotifySettingsScreen(onBack)
+                            }
+                            SettingsPageId.ANDROID_AUTO -> {
                                     AndroidAutoScreen(onNavigateBack = onBack)
                                 }
 
