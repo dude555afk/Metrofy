@@ -13,11 +13,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -29,6 +31,10 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val oauthManager: SpotifyOAuthManager = koinInject()
+    val profileCache: SpotifyProfileCache = koinInject()
+    val matchMapper: SpotifyYouTubeMapper = koinInject()
+    val scope = rememberCoroutineScope()
+    var refreshing by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(oauthManager.isConnected()) }
 
     DisposableEffect(lifecycleOwner, oauthManager) {
@@ -78,6 +84,34 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        OutlinedButton(
+            onClick = {
+                scope.launch {
+                    refreshing = true
+                    val refreshed = profileCache.refresh(force = true)
+                    refreshing = false
+                    Toast.makeText(
+                        context,
+                        if (refreshed) "Spotify listening profile refreshed." else "Unable to refresh Spotify profile.",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
+            enabled = connected && !refreshing,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (refreshing) "Refreshing profile…" else "Refresh listening profile")
+        }
+        OutlinedButton(
+            onClick = {
+                matchMapper.clearCache()
+                Toast.makeText(context, "Spotify match cache cleared.", Toast.LENGTH_SHORT).show()
+            },
+            enabled = connected,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Clear Spotify match cache")
         }
     }
 }
