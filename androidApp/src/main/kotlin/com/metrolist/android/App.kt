@@ -42,6 +42,7 @@ import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier
 import com.metrolist.android.quicksettings.MusicRecognizerTileService
+import com.metrolist.android.spotify.SpotifyOAuthManager
 import com.metrolist.android.recognition.MusicRecognitionService
 import com.metrolist.android.scrobble.LastFmSessionNotification
 import com.metrolist.android.ui.GlobalPlaybackNetworkMonitor
@@ -311,6 +312,10 @@ class App :
             modules(coreModule, sharedModule, appModule, spotifyModule)
         }
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
+
+        get<CoroutineScope>().launch(Dispatchers.IO) {
+            get<SpotifyOAuthManager>().restoreSession()
+        }
 
         get<CoroutineScope>().launch(Dispatchers.Main.immediate) {
             observeDiscordInitialization {
