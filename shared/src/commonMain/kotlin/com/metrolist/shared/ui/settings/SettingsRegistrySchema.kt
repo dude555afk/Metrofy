@@ -59,6 +59,7 @@ enum class SettingsPageId {
     PLAYBACK_BENCHMARK,
     SUPPORTED_LINKS,
     DISCORD,
+    SPOTIFY,
     LAST_FM,
     LISTEN_BRAINZ,
     DEVICE_CONNECT,
