@@ -201,14 +201,19 @@
                 <data android:scheme="metrolist" />
             </intent-filter>
 
+            <!-- Spotify OAuth PKCE callback: metrofy://spotify/callback -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="metrofy" android:host="spotify" android:pathPrefix="/callback" />
-                <data android:scheme="metrolist-auth" />
-                <data android:host="discord" />
-                <data android:pathPrefix="/callback" />
+            </intent-filter>
+            <!-- Discord OAuth callback -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="metrolist-auth" android:host="discord" android:pathPrefix="/callback" />
             </intent-filter>
 
             <!-- Spotify track, album, artist, and playlist links -->
