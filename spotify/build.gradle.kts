@@ -3,8 +3,13 @@ plugins {
     kotlin("jvm")
 }
 
+java {
+    // Use the Java 25 toolchain but emit Android-consumable JVM 21 bytecode.
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
 kotlin {
-    // Compile with the repository's Java 25 toolchain while keeping Android-consumable JVM 21 bytecode.
     jvmToolchain(25)
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
