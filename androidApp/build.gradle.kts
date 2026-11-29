@@ -419,6 +419,7 @@ configurations
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":spotify"))
 
     implementation(libs.activity)
     implementation(libs.lifecycle.process)
