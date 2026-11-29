@@ -1,5 +1,6 @@
 package com.metrolist.android.di
 
+import com.metrolist.android.spotify.SpotifyOAuthManager
 import com.metrolist.android.spotify.SpotifyMatchPreferenceLearner
 import com.metrolist.android.spotify.SpotifyMetadataRegistry
 import com.metrolist.android.spotify.SpotifyProfileCache
@@ -13,6 +14,7 @@ import org.koin.dsl.module
 
 val spotifyModule =
     module {
+        single { SpotifyOAuthManager(androidContext()) }
         single { SpotifyMetadataRegistry() }
         single { SpotifyMatchPreferenceLearner(androidContext()) }
         single { SpotifyTrackMatcher(get()) }
