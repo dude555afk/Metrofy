@@ -98,7 +98,31 @@ class SpotifyOAuthManager(context: Context) {
         val expiry = prefs.getLong("expires_at", 0L)
         if (!token.isNullOrBlank() && expiry > System.currentTimeMillis() + 60_000L) {
             Spotify.accessToken = token
-        } else {
+            return@withContext
+        }
+        val refreshToken = prefs.getString("refresh_token", null)
+        if (refreshToken.isNullOrBlank() || clientId.isBlank()) {
+            Spotify.accessToken = null
+            return@withContext
+        }
+        runCatching {
+            val body = json.parseToJsonElement(
+                postForm(
+                    "https://accounts.spotify.com/api/token",
+                    mapOf("client_id" to clientId, "grant_type" to "refresh_token", "refresh_token" to refreshToken),
+                ),
+            ).jsonObject
+            val refreshedToken = body["access_token"]?.jsonPrimitive?.content
+                ?: throw IllegalStateException("Spotify did not return a refreshed access token")
+            val expiresIn = body["expires_in"]?.jsonPrimitive?.content?.toLongOrNull() ?: 3600L
+            val nextRefreshToken = body["refresh_token"]?.jsonPrimitive?.content ?: refreshToken
+            Spotify.accessToken = refreshedToken
+            prefs.edit()
+                .putString("access_token", refreshedToken)
+                .putString("refresh_token", nextRefreshToken)
+                .putLong("expires_at", System.currentTimeMillis() + expiresIn * 1000L)
+                .apply()
+        }.onFailure {
             Spotify.accessToken = null
         }
     }
