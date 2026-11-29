@@ -423,6 +423,7 @@ dependencies {
     implementation(project(":spotify"))
 
     implementation(libs.activity)
+    implementation(libs.browser)
     implementation(libs.lifecycle.process)
     implementation(libs.androidx.work.runtime)
     implementation(libs.shizuku.api)
