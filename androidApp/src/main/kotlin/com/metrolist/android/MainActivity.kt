@@ -403,15 +403,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun consumeSpotifyCallback(callback: Intent) {
+    private fun consumeSpotifyCallback(callback: Intent) {
         val callbackUri = callback.data ?: return
-        try {
-            if (get<SpotifyOAuthManager>().handleCallback(callbackUri)) {
-                incomingIntentState.value = null
-                setIntent(Intent(this, MainActivity::class.java))
+        lifecycleScope.launch {
+            try {
+                if (get<SpotifyOAuthManager>().handleCallback(callbackUri)) {
+                    incomingIntentState.value = null
+                    setIntent(Intent(this@MainActivity, MainActivity::class.java))
+                }
+            } catch (error: Exception) {
+                Log.e("SpotifyOAuth", "Unable to complete Spotify authorization callback", error)
             }
-        } catch (error: Exception) {
-            Log.e("SpotifyOAuth", "Unable to complete Spotify authorization callback", error)
         }
     }
 
