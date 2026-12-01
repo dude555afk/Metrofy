@@ -1,6 +1,7 @@
 package com.metrolist.android.di
 
 import com.metrolist.android.spotify.SpotifyOAuthManager
+import com.metrolist.android.spotify.SpotifyDeepLinkHandler
 import com.metrolist.android.spotify.SpotifyMatchPreferenceLearner
 import com.metrolist.android.spotify.SpotifyMetadataRegistry
 import com.metrolist.android.spotify.SpotifyProfileCache
@@ -20,6 +21,7 @@ val spotifyModule =
         single { SpotifyTrackMatcher(get()) }
         single { SpotifyProfileCache(androidContext()) }
         single { SpotifyRecommendationEngine(get()) }
+        single { SpotifyDeepLinkHandler(get(), get()) }
         single {
             SpotifyYouTubeMapper(
                 context = androidContext(),
