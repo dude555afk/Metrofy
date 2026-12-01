@@ -160,8 +160,14 @@ class SpotifyDeepLinkHandler(
         val scheme = uri.scheme?.lowercase()
         val host = uri.host?.lowercase()
         val parts = when (scheme) {
-            "spotify" -> uri.toString().removePrefix("spotify:")
-                .substringBefore('?').split(':').filter(String::isNotBlank)
+            "spotify" -> {
+                if (!host.isNullOrBlank()) {
+                    listOf(host) + uri.pathSegments.filter(String::isNotBlank)
+                } else {
+                    uri.toString().removePrefix("spotify:")
+                        .substringBefore('?').split(':').filter(String::isNotBlank)
+                }
+            }
             "https", "http" -> {
                 if (host !in setOf("open.spotify.com", "play.spotify.com", "www.open.spotify.com", "www.play.spotify.com")) return null
                 uri.pathSegments.filterNot { it.startsWith("intl-") || it == "embed" }
@@ -188,8 +194,13 @@ class SpotifyDeepLinkHandler(
                 else -> false
             }
 
-        private fun parseableSpotifyUri(uri: Uri): Boolean =
-            uri.toString().removePrefix("spotify:").substringBefore(':') in
+        private fun parseableSpotifyUri(uri: Uri): Boolean {
+            val host = uri.host?.lowercase()
+            if (host in setOf("track", "album", "playlist", "artist")) {
+                return uri.pathSegments.firstOrNull().orEmpty().isNotBlank()
+            }
+            return uri.toString().removePrefix("spotify:").substringBefore(':') in
                 setOf("track", "album", "playlist", "artist")
+        }
     }
 }
