@@ -2,6 +2,7 @@ package com.metrolist.android
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -53,6 +54,7 @@ import com.metrolist.android.onboarding.OnboardingDestination
 import com.metrolist.android.onboarding.OnboardingScreen
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.spotify.SpotifyOAuthManager
+import com.metrolist.android.spotify.SpotifyDeepLinkHandler
 import com.metrolist.android.playback.playbackAudioQuality
 import com.metrolist.android.playback.prefetchIncomingAudio
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
@@ -236,6 +238,11 @@ class MainActivity : ComponentActivity() {
 
     private fun prepareIncomingPlayback() {
         if (!(application as App).onboardingManager.isComplete) return
+        val incomingUri = incomingIntentState.value?.data
+        if (incomingUri != null && SpotifyDeepLinkHandler.isSpotifyLink(incomingUri)) {
+            handleSpotifyDeepLink(incomingUri)
+            return
+        }
         val destination = incomingIntentState.value?.toIncomingDestination() as? IncomingDestination.PlayVideo ?: return
         GlobalYouTube.applyContentRegion(
             contentCountry = Settings.shared.contentCountry,
@@ -387,6 +394,7 @@ class MainActivity : ComponentActivity() {
             (application as App).recovery.run {
                 consumeDiscordCallback(intent)
                 consumeSpotifyCallback(intent)
+                prepareIncomingPlayback()
             }
         }
     }
@@ -400,6 +408,25 @@ class MainActivity : ComponentActivity() {
         } catch (error: Throwable) {
             if (error !is CancellationException) app.recovery.capture(error)
             false
+        }
+    }
+
+    private fun handleSpotifyDeepLink(uri: Uri) {
+        val sourceIntent = incomingIntentState.value ?: return
+        lifecycleScope.launch {
+            try {
+                get<SpotifyOAuthManager>().restoreSession()
+                val player = get<PlayerConnection>()
+                player.ensureConnected()
+                get<SpotifyDeepLinkHandler>().play(uri, player)
+            } catch (error: Exception) {
+                Log.e("SpotifyDeepLink", "Unable to resolve Spotify link: $uri", error)
+            } finally {
+                if (incomingIntentState.value === sourceIntent) {
+                    incomingIntentState.value = null
+                    setIntent(Intent(this@MainActivity, MainActivity::class.java))
+                }
+            }
         }
     }
 
