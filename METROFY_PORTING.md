@@ -37,3 +37,13 @@ Metrofy must not use MetrolistGroup's Sentry project or updater endpoints. Sentr
 - Detail pages reuse v14's shared `AlbumContent` and `SongListItem` collection presentation, including its expressive collection header, play/shuffle actions, and native track rows.
 - Spotify HTTPS/app links for albums, playlists, and artists navigate directly to their corresponding detail routes. Track links continue through the Spotify Smart Queue playback handler.
 - Home/Search/Library Spotify surfaces, Canvas, Spotify lyrics, Qobuz, Smart Shuffle, lyrics widgets, Music Alarm, and AI services remain out of scope for this slice.
+
+
+## Phase 2b-2b: Spotify Search and Library
+
+- Spotify Search is an opt-in source mode on the native Search destination, controlled by the Spotify integration setting. Search results use the Spotify API and route album, artist, and playlist selections to the Navigation 3 Spotify detail destinations.
+- Spotify track selection resolves through the Phase 2b-1 Spotify queue and the existing YouTube matching layer before playback.
+- Spotify Library is an opt-in replacement surface controlled by the Spotify integration setting. It loads saved playlists, albums, artists, and Liked Songs; Liked Songs playback uses `SpotifyLikedSongsQueue`.
+- Spotify browse state is provided by `SpotifyBrowseViewModel`, registered through Koin. The library albums query uses the Spotify `libraryV3` Albums filter.
+- The Spotify browse surfaces are implemented with the app's Compose Material 3 components and mini-player insets. Home feed shelves remain for the next slice; the Home toggle is intentionally not exposed until that surface is integrated.
+- Canvas, Spotify lyrics, Qobuz, Smart Shuffle, lyrics widgets, Music Alarm, and AI services remain out of scope.
