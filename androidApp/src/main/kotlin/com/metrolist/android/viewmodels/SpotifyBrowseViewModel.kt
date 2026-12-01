@@ -22,12 +22,15 @@ data class SpotifyBrowseState(
     val playlists: List<SpotifyPlaylist> = emptyList(),
     val likedSongs: List<SpotifyTrack> = emptyList(),
     val homeFeed: SpotifyHomeFeed? = null,
+    val homeTopTracks: List<SpotifyTrack> = emptyList(),
+    val homeNewReleases: List<SpotifyAlbum> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
 )
 
 class SpotifyBrowseViewModel(
     private val mapper: SpotifyYouTubeMapper,
+    private val profileCache: com.metrolist.android.spotify.SpotifyProfileCache,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SpotifyBrowseState())
     val state = _state.asStateFlow()
@@ -92,14 +95,43 @@ class SpotifyBrowseViewModel(
 
     fun loadHome() {
         viewModelScope.launch {
-            if (!Spotify.isAuthenticated()) { _state.value = _state.value.copy(homeFeed = null, loading = false); return@launch }
+            if (!Spotify.isAuthenticated()) {
+                _state.value = _state.value.copy(homeFeed = null, homeTopTracks = emptyList(), homeNewReleases = emptyList(), loading = false)
+                return@launch
+            }
             _state.value = _state.value.copy(loading = true, error = null)
-            val result = withContext(Dispatchers.IO) { Spotify.home(sectionItemsLimit = 10) }
-            result.onSuccess { _state.value = _state.value.copy(homeFeed = it, loading = false) }
-                .onFailure { _state.value = _state.value.copy(homeFeed = null, loading = false, error = it.message) }
+            val (topTracks, releasesResult, feedResult) = withContext(Dispatchers.IO) {
+                profileCache.refresh()
+                val topTracks = profileCache.getTopTracks()
+                    .filterNot { com.metrolist.shared.settings.Settings.shared.hideExplicit && it.explicit }
+                    .take(20)
+                val releases = Spotify.newReleases(limit = 20)
+                val feed = Spotify.home(sectionItemsLimit = 10)
+                Triple(topTracks, releases, feed)
+            }
+            val releases = releasesResult.getOrNull()?.albums?.items.orEmpty()
+            val feed = feedResult.getOrNull()
+            val supportedSections = feed?.sections.orEmpty().mapNotNull { section ->
+                if (section.title == null) return@mapNotNull null
+                val playlists = section.items.filterIsInstance<com.metrolist.spotify.models.SpotifyHomeFeedItem.Playlist>()
+                val albums = section.items.filterIsInstance<com.metrolist.spotify.models.SpotifyHomeFeedItem.Album>()
+                val artists = section.items.filterIsInstance<com.metrolist.spotify.models.SpotifyHomeFeedItem.Artist>()
+                val dominant = listOf(playlists, albums, artists).maxByOrNull { it.size }.orEmpty()
+                if (dominant.isEmpty()) null else section.copy(items = dominant)
+            }
+            _state.value = _state.value.copy(
+                homeFeed = feed?.copy(sections = supportedSections),
+                homeTopTracks = topTracks,
+                homeNewReleases = releases,
+                loading = false,
+                error = listOfNotNull(releasesResult.exceptionOrNull()?.message, feedResult.exceptionOrNull()?.message)
+                    .takeIf { feed == null && releases.isEmpty() && topTracks.isEmpty() }?.joinToString(),
+            )
         }
     }
-    fun clearHome() { _state.value = _state.value.copy(homeFeed = null) }
+    fun clearHome() {
+        _state.value = _state.value.copy(homeFeed = null, homeTopTracks = emptyList(), homeNewReleases = emptyList())
+    }
 
     fun clearSearch() {
         _state.value = SpotifyBrowseState()

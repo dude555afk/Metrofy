@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -71,6 +72,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.size
 import coil3.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.android.LocalMiniPlayerBottomInset
@@ -84,8 +86,13 @@ import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.SpotifyBrowseViewModel
 import com.metrolist.android.spotify.SpotifySurfacePreferences
+import com.metrolist.android.spotify.SpotifyYouTubeMapper
+import com.metrolist.android.spotify.SpotifyQueue
+import com.metrolist.android.spotify.SpotifyRecommendationEngine
 import com.metrolist.spotify.models.SpotifyHomeFeedSection
 import com.metrolist.spotify.models.SpotifyHomeFeedItem
+import com.metrolist.spotify.models.SpotifyTrack
+import com.metrolist.spotify.models.SpotifyAlbum
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
@@ -167,6 +174,9 @@ fun HomeScreen(
     val spotifyBrowseState by spotifyBrowseViewModel.state.collectAsStateWithLifecycle()
     val spotifyEnabled by SpotifySurfacePreferences.enabled(context).collectAsState()
     val useSpotifyHome by SpotifySurfacePreferences.homeEnabled(context).collectAsState()
+    val spotifyHomeOnly by SpotifySurfacePreferences.homeOnlyEnabled(context).collectAsState()
+    val spotifyMapper: SpotifyYouTubeMapper = koinInject()
+    val spotifyRecommendations: SpotifyRecommendationEngine = koinInject()
     LaunchedEffect(spotifyEnabled, useSpotifyHome) {
         if (spotifyEnabled && useSpotifyHome) spotifyBrowseViewModel.loadHome()
         else spotifyBrowseViewModel.clearHome()
@@ -249,6 +259,33 @@ fun HomeScreen(
     }
 
     val homeContent: @Composable () -> Unit = {
+        if (spotifyEnabled && useSpotifyHome && spotifyHomeOnly) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().focusGroup().focusRestorer(),
+                contentPadding = PaddingValues(top = topPadding, bottom = miniPlayerInset + 16.dp),
+            ) {
+                if (spotifyBrowseState.homeTopTracks.isNotEmpty()) {
+                    item(key = "spotify_only_top_tracks") {
+                        SpotifyTopTracksShelf(spotifyBrowseState.homeTopTracks) { track ->
+                            scope.launch {
+                                val queue = SpotifyQueue(track, spotifyMapper, spotifyRecommendations).load()
+                                if (queue.isNotEmpty()) playerConnection?.playQueue(queue, queueTitle = track.name, finite = true, startVideo = false)
+                            }
+                        }
+                    }
+                }
+                if (spotifyBrowseState.homeNewReleases.isNotEmpty()) {
+                    item(key = "spotify_only_new_releases") {
+                        SpotifyNewReleasesShelf(spotifyBrowseState.homeNewReleases, onNavigateToAlbum)
+                    }
+                }
+                spotifyBrowseState.homeFeed?.sections.orEmpty().forEachIndexed { index, section ->
+                    item(key = "spotify_only_section_$index") {
+                        SpotifyHomeFeedShelf(section, onNavigateToAlbum, onNavigateToArtist) { onNavigateToPlaylist(it, null) }
+                    }
+                }
+            }
+        } else {
         val sharedText = homeContentText()
         val onHomeItemClick: (YTItem) -> Unit = { item ->
             handleItemClick(
@@ -313,6 +350,21 @@ fun HomeScreen(
                     .focusRestorer(),
             header = {
                 if (spotifyEnabled && useSpotifyHome) {
+                    if (spotifyBrowseState.homeTopTracks.isNotEmpty()) {
+                        item(key = "spotify_top_tracks") {
+                            SpotifyTopTracksShelf(spotifyBrowseState.homeTopTracks) { track ->
+                                scope.launch {
+                                    val queue = SpotifyQueue(track, spotifyMapper, spotifyRecommendations).load()
+                                    if (queue.isNotEmpty()) playerConnection?.playQueue(queue, queueTitle = track.name, finite = true, startVideo = false)
+                                }
+                            }
+                        }
+                    }
+                    if (spotifyBrowseState.homeNewReleases.isNotEmpty()) {
+                        item(key = "spotify_new_releases") {
+                            SpotifyNewReleasesShelf(spotifyBrowseState.homeNewReleases, onNavigateToAlbum)
+                        }
+                    }
                     spotifyBrowseState.homeFeed?.sections.orEmpty().forEachIndexed { index, section ->
                         item(key = "spotify_home_section_$index") {
                             SpotifyHomeFeedShelf(section, onNavigateToAlbum, onNavigateToArtist) {
@@ -387,6 +439,7 @@ fun HomeScreen(
                 }
             },
         )
+        }
     }
 
     Box(
@@ -568,6 +621,51 @@ private fun SpotifyHomeFeedShelf(
                     )
                     Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpotifyTopTracksShelf(tracks: List<SpotifyTrack>, onTrackClick: (SpotifyTrack) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        SectionTitle(title = "Your Top Tracks", modifier = Modifier.padding(horizontal = 16.dp))
+        tracks.take(20).forEach { track ->
+            ListItem(
+                headlineContent = { Text(track.name, maxLines = 1) },
+                supportingContent = { Text(track.artists.joinToString { it.name }, maxLines = 1) },
+                leadingContent = {
+                    AsyncImage(
+                        model = track.album?.images?.firstOrNull()?.url,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(52.dp),
+                    )
+                },
+                modifier = Modifier.clickable { onTrackClick(track) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpotifyNewReleasesShelf(albums: List<SpotifyAlbum>, onAlbumClick: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        SectionTitle(title = "New Releases", modifier = Modifier.padding(horizontal = 16.dp))
+        HorizontalMultiBrowseCarousel(
+            state = rememberCarouselState { albums.size },
+            preferredItemWidth = 156.dp,
+            itemSpacing = 8.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        ) { index ->
+            val album = albums[index]
+            Card(onClick = { onAlbumClick(album.id) }, modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    AsyncImage(model = album.images.firstOrNull()?.url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(148.dp))
+                    Text(album.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
+                    Text(album.artists.joinToString { it.name }, style = MaterialTheme.typography.bodySmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             }
         }

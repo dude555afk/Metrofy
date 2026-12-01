@@ -6,6 +6,13 @@
 - Android Gradle namespace and Kotlin package namespace: `com.metrolist.android`. Keep this namespace unchanged unless a dedicated package-migration task is approved.
 - The Android app is built from the `:androidApp` module and shared code from `:shared`.
 
+## Required rule for all remaining feature ports
+
+- Inspect Metrofy `main` first and copy its actual feature logic, preference keys, defaults, user-facing strings, and menu placement. Do not rewrite simplified equivalents or invent new settings.
+- Preserve exact preference key names, default values, labels, visibility conditions, and navigation hierarchy.
+- Make only the minimum mechanical adaptations required by v14: Hilt → Koin, Navigation 2 → Navigation 3, and legacy UI widgets → v14-native components.
+- Keep `main` untouched.
+
 ## Dependency injection
 
 Metrofy v2 uses **Koin**, not Hilt. Any Metrofy-specific Spotify services, repositories, data sources, use cases, and ViewModels ported from the legacy `main` branch must be registered and resolved through Koin.
@@ -45,5 +52,14 @@ Metrofy must not use MetrolistGroup's Sentry project or updater endpoints. Sentr
 - Spotify track selection resolves through the Phase 2b-1 Spotify queue and the existing YouTube matching layer before playback.
 - Spotify Library is an opt-in replacement surface controlled by the Spotify integration setting. It loads saved playlists, albums, artists, and Liked Songs; Liked Songs playback uses `SpotifyLikedSongsQueue`.
 - Spotify browse state is provided by `SpotifyBrowseViewModel`, registered through Koin. The library albums query uses the Spotify `libraryV3` Albums filter.
-- The Spotify browse surfaces are implemented with the app's Compose Material 3 components and mini-player insets. Home feed shelves remain for the next slice; the Home toggle is intentionally not exposed until that surface is integrated.
+- Spotify uses Metrofy main's exact preference keys and defaults in the v14 shared Settings store, surfaced through reactive StateFlows.
+- Spotify remains under Settings → Integrations. Home retains main's top tracks, new releases, personalized feed sections, and Spotify-only behavior using v14-native Home components.
 - Canvas, Spotify lyrics, Qobuz, Smart Shuffle, lyrics widgets, Music Alarm, and AI services remain out of scope.
+
+
+## Required Spotify behavior
+
+- Preference keys: `enableSpotify` (false), `enableSpotifyCanvas` (true), `useSpotifySearch` (false), `useSpotifyHome` (false), and `spotifyHomeOnly` (false), matching Metrofy main.
+- Keep Spotify in the existing Settings → Integrations group. Do not add a Library-specific toggle or a second Integrations navigation level.
+- Search, Library, and Home collect reactive StateFlows backed by the shared Settings store.
+- Home includes top tracks, new releases, and supported personalized Spotify feed sections. Spotify-only mode suppresses the normal v14 Home content.

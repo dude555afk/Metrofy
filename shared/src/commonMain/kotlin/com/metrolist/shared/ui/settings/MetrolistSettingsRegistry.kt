@@ -161,7 +161,7 @@ fun rememberMetrolistSettingsRegistry(
 
     customPage(
         SettingsPageId.SPOTIFY,
-        "Spotify",
+        "Spotify Integration",
         "Connect and manage your Spotify account",
         MetrolistIcons.Outlined.AddLink,
         SettingsTone.GREEN,

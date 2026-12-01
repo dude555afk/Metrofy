@@ -1,47 +1,43 @@
 package com.metrolist.android.spotify
+
 import android.content.Context
-import android.content.SharedPreferences
+import androidx.compose.runtime.snapshotFlow
+import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
-/** Mirrors Metrofy main's Spotify defaults and emits live preference changes. */
+/** Reactive facade over Metrofy main's exact Spotify settings keys and defaults. */
 object SpotifySurfacePreferences {
- private const val FILE="spotify_surface_preferences"
- private const val ENABLED="enable_spotify"
- private const val CANVAS="enable_spotify_canvas"
- private const val SEARCH="use_spotify_search"
- private const val HOME="use_spotify_home"
- private const val HOME_ONLY="spotify_home_only"
- private val enabledState=MutableStateFlow(false)
- private val canvasState=MutableStateFlow(true)
- private val searchState=MutableStateFlow(false)
- private val homeState=MutableStateFlow(false)
- private val homeOnlyState=MutableStateFlow(false)
- private var preferences:SharedPreferences?=null
- private val listener=SharedPreferences.OnSharedPreferenceChangeListener { p,k -> sync(p,k) }
- @Synchronized private fun observe(c:Context) {
-  val p=c.applicationContext.getSharedPreferences(FILE,Context.MODE_PRIVATE)
-  if(preferences===p)return
-  preferences?.unregisterOnSharedPreferenceChangeListener(listener)
-  preferences=p; sync(p,null); p.registerOnSharedPreferenceChangeListener(listener)
- }
- private fun sync(p:SharedPreferences,k:String?) {
-  if(k==null||k==ENABLED)enabledState.value=p.getBoolean(ENABLED,false)
-  if(k==null||k==CANVAS)canvasState.value=p.getBoolean(CANVAS,true)
-  if(k==null||k==SEARCH)searchState.value=p.getBoolean(SEARCH,false)
-  if(k==null||k==HOME)homeState.value=p.getBoolean(HOME,false)
-  if(k==null||k==HOME_ONLY)homeOnlyState.value=p.getBoolean(HOME_ONLY,false)
- }
- fun enabled(c:Context):StateFlow<Boolean>{observe(c);return enabledState.asStateFlow()}
- fun canvasEnabled(c:Context):StateFlow<Boolean>{observe(c);return canvasState.asStateFlow()}
- fun searchEnabled(c:Context):StateFlow<Boolean>{observe(c);return searchState.asStateFlow()}
- fun homeEnabled(c:Context):StateFlow<Boolean>{observe(c);return homeState.asStateFlow()}
- fun homeOnlyEnabled(c:Context):StateFlow<Boolean>{observe(c);return homeOnlyState.asStateFlow()}
- private fun set(c:Context,k:String,v:Boolean){observe(c);val p=c.applicationContext.getSharedPreferences(FILE,Context.MODE_PRIVATE);p.edit().putBoolean(k,v).apply();sync(p,k)}
- fun setEnabled(c:Context,v:Boolean)=set(c,ENABLED,v)
- fun setCanvasEnabled(c:Context,v:Boolean)=set(c,CANVAS,v)
- fun setSearchEnabled(c:Context,v:Boolean)=set(c,SEARCH,v)
- fun setHomeEnabled(c:Context,v:Boolean)=set(c,HOME,v)
- fun setHomeOnlyEnabled(c:Context,v:Boolean)=set(c,HOME_ONLY,v)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val enabledState = MutableStateFlow(Settings.shared.enableSpotify)
+    private val canvasState = MutableStateFlow(Settings.shared.enableSpotifyCanvas)
+    private val searchState = MutableStateFlow(Settings.shared.useSpotifySearch)
+    private val homeState = MutableStateFlow(Settings.shared.useSpotifyHome)
+    private val homeOnlyState = MutableStateFlow(Settings.shared.spotifyHomeOnly)
+
+    init {
+        scope.launch { snapshotFlow { Settings.shared.enableSpotify }.collect { enabledState.value = it } }
+        scope.launch { snapshotFlow { Settings.shared.enableSpotifyCanvas }.collect { canvasState.value = it } }
+        scope.launch { snapshotFlow { Settings.shared.useSpotifySearch }.collect { searchState.value = it } }
+        scope.launch { snapshotFlow { Settings.shared.useSpotifyHome }.collect { homeState.value = it } }
+        scope.launch { snapshotFlow { Settings.shared.spotifyHomeOnly }.collect { homeOnlyState.value = it } }
+    }
+
+    @Suppress("UNUSED_PARAMETER") fun enabled(context: Context): StateFlow<Boolean> = enabledState.asStateFlow()
+    @Suppress("UNUSED_PARAMETER") fun canvasEnabled(context: Context): StateFlow<Boolean> = canvasState.asStateFlow()
+    @Suppress("UNUSED_PARAMETER") fun searchEnabled(context: Context): StateFlow<Boolean> = searchState.asStateFlow()
+    @Suppress("UNUSED_PARAMETER") fun homeEnabled(context: Context): StateFlow<Boolean> = homeState.asStateFlow()
+    @Suppress("UNUSED_PARAMETER") fun homeOnlyEnabled(context: Context): StateFlow<Boolean> = homeOnlyState.asStateFlow()
+
+    @Suppress("UNUSED_PARAMETER") fun setEnabled(context: Context, value: Boolean) { Settings.shared.enableSpotify = value; enabledState.value = value }
+    @Suppress("UNUSED_PARAMETER") fun setCanvasEnabled(context: Context, value: Boolean) { Settings.shared.enableSpotifyCanvas = value; canvasState.value = value }
+    @Suppress("UNUSED_PARAMETER") fun setSearchEnabled(context: Context, value: Boolean) { Settings.shared.useSpotifySearch = value; searchState.value = value }
+    @Suppress("UNUSED_PARAMETER") fun setHomeEnabled(context: Context, value: Boolean) { Settings.shared.useSpotifyHome = value; homeState.value = value }
+    @Suppress("UNUSED_PARAMETER") fun setHomeOnlyEnabled(context: Context, value: Boolean) { Settings.shared.spotifyHomeOnly = value; homeOnlyState.value = value }
 }

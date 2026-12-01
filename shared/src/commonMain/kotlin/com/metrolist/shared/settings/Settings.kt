@@ -83,6 +83,11 @@ import com.metrolist.shared.constants.EqualizerCurrentProfileJsonKey
 import com.metrolist.shared.constants.EqualizerEnabledKey
 import com.metrolist.shared.constants.EqualizerProfilesJsonKey
 import com.metrolist.shared.constants.ExplicitOnlyKey
+import com.metrolist.shared.constants.EnableSpotifyKey
+import com.metrolist.shared.constants.EnableSpotifyCanvasKey
+import com.metrolist.shared.constants.UseSpotifySearchKey
+import com.metrolist.shared.constants.UseSpotifyHomeKey
+import com.metrolist.shared.constants.SpotifyHomeOnlyKey
 import com.metrolist.shared.constants.ExpressiveMiniPlayerArtworkPlaybackKey
 import com.metrolist.shared.constants.ExpressiveMiniPlayerCookieArtworkKey
 import com.metrolist.shared.constants.ExpressiveMiniPlayerShapeMotionKey
@@ -315,6 +320,11 @@ class Settings(
     var accountChannelHandle by preference("")
     var accountThumbnail by preference("")
     var spotifySession by preference("")
+    var enableSpotify by preference(EnableSpotifyKey, false)
+    var enableSpotifyCanvas by preference(EnableSpotifyCanvasKey, true)
+    var useSpotifySearch by preference(UseSpotifySearchKey, false)
+    var useSpotifyHome by preference(UseSpotifyHomeKey, false)
+    var spotifyHomeOnly by preference(SpotifyHomeOnlyKey, false)
 
     private var storedAppLanguage by preference(AppLanguageKey, "SYSTEM")
     var appLanguage: String

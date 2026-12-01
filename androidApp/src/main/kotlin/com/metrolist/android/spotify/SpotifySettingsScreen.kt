@@ -56,20 +56,41 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Spotify account", style = MaterialTheme.typography.titleLarge)
+        Text("Account", style = MaterialTheme.typography.titleLarge)
         Text(
-            if (connected) "Your Spotify account is connected."
-            else "Connect Spotify to enable track matching and listening-profile metadata.",
+            if (connected) "Spotify account connected." else "Spotify not logged in",
             style = MaterialTheme.typography.bodyMedium,
         )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Options", style = MaterialTheme.typography.titleMedium)
-            RowSwitch("Enable Spotify", spotifyEnabled, connected) { SpotifySurfacePreferences.setEnabled(context, it) }
-            RowSwitch("Enable Spotify Canvas", canvasEnabled, connected) { SpotifySurfacePreferences.setCanvasEnabled(context, it) }
+            RowSwitch(
+                "Use Spotify as source",
+                spotifyEnabled,
+                connected,
+                description = "Load playlists, liked songs and recommendations from your Spotify account",
+            ) { SpotifySurfacePreferences.setEnabled(context, it) }
+            RowSwitch(
+                "Enable Spotify Canvas",
+                canvasEnabled,
+                connected,
+                description = "Play Spotify Canvas videos behind the full-screen player when available",
+            ) { SpotifySurfacePreferences.setCanvasEnabled(context, it) }
             if (connected && spotifyEnabled) {
-                RowSwitch("Use Spotify for Search", useSpotifySearch) { SpotifySurfacePreferences.setSearchEnabled(context, it) }
-                RowSwitch("Use Spotify for Home", useSpotifyHome) { SpotifySurfacePreferences.setHomeEnabled(context, it) }
-                if (useSpotifyHome) RowSwitch("Spotify Home Only", spotifyHomeOnly) { SpotifySurfacePreferences.setHomeOnlyEnabled(context, it) }
+                RowSwitch(
+                    "Use Spotify for search",
+                    useSpotifySearch,
+                    description = "Search results will come from Spotify instead of YouTube Music",
+                ) { SpotifySurfacePreferences.setSearchEnabled(context, it) }
+                RowSwitch(
+                    "Use Spotify for home",
+                    useSpotifyHome,
+                    description = "Home screen will show personalized content from Spotify",
+                ) { SpotifySurfacePreferences.setHomeEnabled(context, it) }
+                if (useSpotifyHome) RowSwitch(
+                    "Spotify-only home",
+                    spotifyHomeOnly,
+                    description = "Show only Spotify content on the home screen. When disabled, local content like Speed Dial and Quick Picks will also appear.",
+                ) { SpotifySurfacePreferences.setHomeOnlyEnabled(context, it) }
             }
         }
         if (connected) {
@@ -140,13 +161,17 @@ private fun RowSwitch(
     checked: Boolean,
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
+    description: String? = null,
 ) {
     androidx.compose.foundation.layout.Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
-        Text(title, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title)
+            description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }

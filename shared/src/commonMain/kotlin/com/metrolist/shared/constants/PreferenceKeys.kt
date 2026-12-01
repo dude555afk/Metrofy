@@ -241,6 +241,13 @@ val LibrarySortingByFilterKey = "library_sorting_by_filter"
 val LibrarySortDirectionKey = "library_sort_direction"
 val GridItemSizeKey = "grid_item_size"
 
+// Spotify preference keys retained verbatim from Metrofy main.
+val EnableSpotifyKey = "enableSpotify"
+val EnableSpotifyCanvasKey = "enableSpotifyCanvas"
+val UseSpotifySearchKey = "useSpotifySearch"
+val UseSpotifyHomeKey = "useSpotifyHome"
+val SpotifyHomeOnlyKey = "spotifyHomeOnly"
+
 val PersistentPlaybackPositionKey = "persistentPlaybackPosition"
 
 val AndroidLastStorageAuditKey = "androidLastStorageAudit"
