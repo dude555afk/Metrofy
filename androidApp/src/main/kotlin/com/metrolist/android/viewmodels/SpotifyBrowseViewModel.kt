@@ -61,17 +61,7 @@ class SpotifyBrowseViewModel(
                 val playlists = Spotify.myPlaylists(limit = 50).getOrNull()?.items.orEmpty()
                 val artists = Spotify.myArtists(limit = 50).getOrNull()?.items.orEmpty()
                 val liked = Spotify.likedSongs(limit = 50).getOrNull()?.items.orEmpty().map { it.track }
-                val albums = liked.mapNotNull { it.album }.distinctBy { it.id }.map { simple ->
-                    SpotifyAlbum(
-                        id = simple.id,
-                        name = simple.name,
-                        albumType = simple.albumType,
-                        artists = simple.artists,
-                        images = simple.images,
-                        releaseDate = simple.releaseDate,
-                        uri = simple.uri,
-                    )
-                }
+                val albums = Spotify.myAlbums(limit = 50).getOrNull()?.items.orEmpty()
                 _state.value = _state.value.copy(
                     playlists = playlists,
                     artists = artists,
