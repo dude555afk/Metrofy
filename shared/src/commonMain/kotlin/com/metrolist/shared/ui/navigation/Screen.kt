@@ -80,6 +80,21 @@ sealed class Screen : NavKey {
     ) : Screen()
 
     @Serializable
+    data class SpotifyAlbum(
+        val id: String,
+    ) : Screen()
+
+    @Serializable
+    data class SpotifyPlaylist(
+        val id: String,
+    ) : Screen()
+
+    @Serializable
+    data class SpotifyArtist(
+        val id: String,
+    ) : Screen()
+
+    @Serializable
     data class AboutArtist(
         val id: String,
         val name: String,

@@ -28,3 +28,12 @@ Metrofy must not use MetrolistGroup's Sentry project or updater endpoints. Sentr
 - Spotify sign-in uses OAuth Authorization Code with PKCE and the redirect URI `metrofy://spotify/callback`.
 - Register that exact redirect URI in the Spotify Developer Dashboard and provide the public client ID as `SPOTIFY_CLIENT_ID` (local environment for local builds; GitHub Actions repository secret for CI builds). Builds without it remain compilable but the Connect button is disabled.
 - Spotify matching/profile data and OAuth tokens are stored locally. Do not add Qobuz, Smart Shuffle, lyrics widgets, Music Alarm, or AI services in Phase 2a.
+
+
+## Phase 2b-2: Spotify detail routes
+
+- Spotify album, playlist, and artist destinations are Navigation 3 `Screen` routes.
+- Detail state is supplied by `SpotifyDetailViewModel`, registered in `viewModelsModule` through Koin.
+- Detail pages reuse v14's shared `AlbumContent` and `SongListItem` collection presentation, including its expressive collection header, play/shuffle actions, and native track rows.
+- Spotify HTTPS/app links for albums, playlists, and artists navigate directly to their corresponding detail routes. Track links continue through the Spotify Smart Queue playback handler.
+- Home/Search/Library Spotify surfaces, Canvas, Spotify lyrics, Qobuz, Smart Shuffle, lyrics widgets, Music Alarm, and AI services remain out of scope for this slice.

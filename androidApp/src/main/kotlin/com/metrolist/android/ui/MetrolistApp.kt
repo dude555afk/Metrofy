@@ -214,6 +214,9 @@ import com.metrolist.android.ui.screens.RecognitionHistoryScreen
 import com.metrolist.android.ui.screens.RecognitionScreen
 import com.metrolist.android.ui.screens.SearchScreen
 import com.metrolist.android.ui.screens.SettingsScreen
+import com.metrolist.android.ui.screens.SpotifyDetailScreen
+import com.metrolist.android.spotify.SpotifyDeepLinkHandler
+import com.metrolist.android.spotify.SpotifyOAuthManager
 import com.metrolist.android.ui.screens.settings.AndroidAboutScreen
 import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
 import com.metrolist.android.ui.screens.settings.AndroidWrappedScreen
@@ -450,6 +453,8 @@ fun MetrolistApp(
     )
 
     val playbackViewModel: PlaybackViewModel = koinViewModel()
+    val spotifyDeepLinkHandler: SpotifyDeepLinkHandler = koinInject()
+    val spotifyOAuthManager: SpotifyOAuthManager = koinInject()
     val libraryViewModel: LibraryViewModel = koinViewModel()
     LaunchedEffect(Settings.shared.dataSyncId, Settings.shared.accountEmail, Settings.shared.innerTubeAuthUser) {
         libraryViewModel.refresh(force = false)
@@ -1208,6 +1213,22 @@ fun MetrolistApp(
 
                     LaunchedEffect(incomingIntent) {
                         val intent = incomingIntent ?: return@LaunchedEffect
+                        val spotifyUri = intent.data
+                        val spotifyDestination = spotifyUri?.let(SpotifyDeepLinkHandler::destination)
+                        if (spotifyDestination != null) {
+                            when (spotifyDestination.type) {
+                                "album" -> navigator.navigate(Screen.SpotifyAlbum(spotifyDestination.id))
+                                "playlist" -> navigator.navigate(Screen.SpotifyPlaylist(spotifyDestination.id))
+                                "artist" -> navigator.navigate(Screen.SpotifyArtist(spotifyDestination.id))
+                                "track" -> {
+                                    spotifyOAuthManager.restoreSession()
+                                    playerConnection?.ensureConnected()
+                                    playerConnection?.let { spotifyDeepLinkHandler.play(spotifyUri, it) }
+                                }
+                            }
+                            onIncomingIntentConsumed(intent)
+                            return@LaunchedEffect
+                        }
                         if (intent.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
                             playerConnection.playFromSearch(
                                 voiceSearchRequest(intent.getStringExtra(SearchManager.QUERY).orEmpty(), intent.extras),
@@ -2623,6 +2644,33 @@ fun getEntryProvider(
             TokenLoginScreen(
                 onNavigateBack = { navigator.goBack() },
                 bottomContentPadding = miniPlayerInset,
+            )
+        }
+
+        entry<Screen.SpotifyAlbum>(metadata = navTabMetadata + detailViewModelMetadata) { album ->
+            SpotifyDetailScreen(
+                kind = "album",
+                id = album.id,
+                onBackClick = { navigator.goBack() },
+                onArtistClick = { navigator.navigate(Screen.SpotifyArtist(it)) },
+            )
+        }
+
+        entry<Screen.SpotifyPlaylist>(metadata = navTabMetadata + detailViewModelMetadata) { playlist ->
+            SpotifyDetailScreen(
+                kind = "playlist",
+                id = playlist.id,
+                onBackClick = { navigator.goBack() },
+                onArtistClick = { navigator.navigate(Screen.SpotifyArtist(it)) },
+            )
+        }
+
+        entry<Screen.SpotifyArtist>(metadata = navTabMetadata + detailViewModelMetadata) { artist ->
+            SpotifyDetailScreen(
+                kind = "artist",
+                id = artist.id,
+                onBackClick = { navigator.goBack() },
+                onArtistClick = { navigator.navigate(Screen.SpotifyArtist(it)) },
             )
         }
 

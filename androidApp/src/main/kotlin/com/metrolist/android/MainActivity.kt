@@ -240,7 +240,7 @@ class MainActivity : ComponentActivity() {
         if (!(application as App).onboardingManager.isComplete) return
         val incomingUri = incomingIntentState.value?.data
         if (incomingUri != null && SpotifyDeepLinkHandler.isSpotifyLink(incomingUri)) {
-            handleSpotifyDeepLink(incomingUri)
+            // Navigation 3 resolves Spotify collection links after the app content is composed.
             return
         }
         val destination = incomingIntentState.value?.toIncomingDestination() as? IncomingDestination.PlayVideo ?: return

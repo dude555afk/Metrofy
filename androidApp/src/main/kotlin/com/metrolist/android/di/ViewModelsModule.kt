@@ -17,6 +17,7 @@ import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.android.viewmodels.StatsViewModel
+import com.metrolist.android.viewmodels.SpotifyDetailViewModel
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.DirectCanvasProvider
 import com.metrolist.shared.viewmodels.PlayerViewModel
@@ -74,6 +75,13 @@ val viewModelsModule =
             )
         }
         viewModelOf(::SearchViewModel)
+        viewModel { params ->
+            SpotifyDetailViewModel(
+                kind = params[0],
+                id = params[1],
+                mapper = get(),
+            )
+        }
         single { DirectCanvasProvider(get()) }
 
         viewModel { params ->

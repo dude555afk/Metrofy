@@ -128,7 +128,7 @@ class SpotifyDeepLinkHandler(
         uri: Uri,
         player: PlayerConnection,
     ): Boolean {
-        val destination = parse(uri) ?: return false
+        val destination = destination(uri) ?: return false
         val (songs, title) = when (destination.type) {
             "track" -> {
                 val track = Spotify.track(destination.id).getOrThrow()
@@ -154,9 +154,7 @@ class SpotifyDeepLinkHandler(
         return true
     }
 
-    private data class Destination(val type: String, val id: String)
-
-    private fun parse(uri: Uri): Destination? {
+    private fun parse(uri: Uri): SpotifyDeepLinkDestination? {
         val scheme = uri.scheme?.lowercase()
         val host = uri.host?.lowercase()
         val parts = when (scheme) {
@@ -178,29 +176,37 @@ class SpotifyDeepLinkHandler(
         val type = parts[0].lowercase()
         val id = parts[1].substringBefore('?').substringBefore('#')
         if (type !in setOf("track", "album", "playlist", "artist") || id.isBlank()) return null
-        return Destination(type, id)
+        return SpotifyDeepLinkDestination(type, id)
     }
 
     companion object {
-        fun isSpotifyLink(uri: Uri): Boolean =
-            when (uri.scheme?.lowercase()) {
-                "spotify" -> parseableSpotifyUri(uri)
-                "https", "http" -> uri.host?.lowercase() in setOf(
-                    "open.spotify.com",
-                    "play.spotify.com",
-                    "www.open.spotify.com",
-                    "www.play.spotify.com",
-                )
-                else -> false
-            }
-
-        private fun parseableSpotifyUri(uri: Uri): Boolean {
+        fun destination(uri: Uri): SpotifyDeepLinkDestination? {
+            val scheme = uri.scheme?.lowercase()
             val host = uri.host?.lowercase()
-            if (host in setOf("track", "album", "playlist", "artist")) {
-                return uri.pathSegments.firstOrNull().orEmpty().isNotBlank()
+            val parts = when (scheme) {
+                "spotify" -> {
+                    if (!host.isNullOrBlank()) {
+                        listOf(host) + uri.pathSegments.filter(String::isNotBlank)
+                    } else {
+                        uri.toString().removePrefix("spotify:")
+                            .substringBefore('?').split(':').filter(String::isNotBlank)
+                    }
+                }
+                "https", "http" -> {
+                    if (host !in setOf("open.spotify.com", "play.spotify.com", "www.open.spotify.com", "www.play.spotify.com")) return null
+                    uri.pathSegments.filterNot { it.startsWith("intl-") || it == "embed" }
+                }
+                else -> return null
             }
-            return uri.toString().removePrefix("spotify:").substringBefore(':') in
-                setOf("track", "album", "playlist", "artist")
+            if (parts.size < 2) return null
+            val type = parts[0].lowercase()
+            val id = parts[1].substringBefore('?').substringBefore('#')
+            if (type !in setOf("track", "album", "playlist", "artist") || id.isBlank()) return null
+            return SpotifyDeepLinkDestination(type, id)
         }
+
+        fun isSpotifyLink(uri: Uri): Boolean = destination(uri) != null
     }
 }
+
+data class SpotifyDeepLinkDestination(val type: String, val id: String)
