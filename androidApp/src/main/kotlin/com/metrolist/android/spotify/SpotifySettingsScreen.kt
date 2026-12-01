@@ -9,6 +9,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +37,9 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(oauthManager.isConnected()) }
+    var useSpotifySearch by remember { mutableStateOf(SpotifySurfacePreferences.isSearchEnabled(context)) }
+    var useSpotifyHome by remember { mutableStateOf(SpotifySurfacePreferences.isHomeEnabled(context)) }
+    var useSpotifyLibrary by remember { mutableStateOf(SpotifySurfacePreferences.isLibraryEnabled(context)) }
 
     DisposableEffect(lifecycleOwner, oauthManager) {
         val observer = LifecycleEventObserver { _, event ->
@@ -55,6 +59,21 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
             else "Connect Spotify to enable track matching and listening-profile metadata.",
             style = MaterialTheme.typography.bodyMedium,
         )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Spotify surfaces", style = MaterialTheme.typography.titleMedium)
+            RowSwitch("Use Spotify for Search", useSpotifySearch) {
+                useSpotifySearch = it
+                SpotifySurfacePreferences.setSearchEnabled(context, it)
+            }
+            RowSwitch("Use Spotify Home feed", useSpotifyHome) {
+                useSpotifyHome = it
+                SpotifySurfacePreferences.setHomeEnabled(context, it)
+            }
+            RowSwitch("Use Spotify Library", useSpotifyLibrary) {
+                useSpotifyLibrary = it
+                SpotifySurfacePreferences.setLibraryEnabled(context, it)
+            }
+        }
         if (connected) {
             OutlinedButton(
                 onClick = {
@@ -113,5 +132,22 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
         ) {
             Text("Clear Spotify match cache")
         }
+    }
+}
+
+
+@Composable
+private fun RowSwitch(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Text(title, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
