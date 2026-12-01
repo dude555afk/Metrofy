@@ -161,6 +161,16 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
+import com.metrolist.android.spotify.SpotifySurfacePreferences
+import com.metrolist.android.spotify.SpotifyQueue
+import com.metrolist.android.spotify.SpotifyRecommendationEngine
+import com.metrolist.android.spotify.SpotifyYouTubeMapper
+import com.metrolist.android.viewmodels.SpotifyBrowseViewModel
+import com.metrolist.spotify.models.SpotifyTrack
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
+import org.koin.compose.koinInject
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -208,6 +218,13 @@ fun SearchScreen(
     }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val spotifySearchEnabled = remember(context) { SpotifySurfacePreferences.isSearchEnabled(context) }
+    var spotifyMode by rememberSaveable { mutableStateOf(false) }
+    var spotifyQuery by rememberSaveable { mutableStateOf("") }
+    val spotifyBrowseViewModel: SpotifyBrowseViewModel = koinViewModel()
+    val spotifyBrowseState by spotifyBrowseViewModel.state.collectAsState()
+    val spotifyMapper: SpotifyYouTubeMapper = koinInject()
+    val spotifyRecommendations: SpotifyRecommendationEngine = koinInject()
     val historyRemovalFailed = stringResource(Res.string.search_history_removal_failed)
     LaunchedEffect(searchUiState.historyMutationFailures) {
         if (searchUiState.historyMutationFailures > 0) Toast.makeText(context, historyRemovalFailed, Toast.LENGTH_LONG).show()
@@ -460,7 +477,33 @@ fun SearchScreen(
                                 },
                             ),
                 ) {
-                    SearchScreen(
+                    if (spotifySearchEnabled) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterChip(selected = !spotifyMode, onClick = { spotifyMode = false }, label = { Text("YouTube Music") })
+                            FilterChip(selected = spotifyMode, onClick = { spotifyMode = true }, label = { Text("Spotify") })
+                        }
+                    }
+                    if (spotifyMode && spotifySearchEnabled) {
+                        SpotifySearchSurface(
+                            query = spotifyQuery,
+                            state = spotifyBrowseState,
+                            onQueryChange = { spotifyQuery = it },
+                            onSearch = { spotifyBrowseViewModel.search(spotifyQuery) },
+                            onTrackClick = { track ->
+                                scope.launch {
+                                    val songs = SpotifyQueue(track, spotifyMapper, spotifyRecommendations).load()
+                                    if (songs.isNotEmpty()) playerConnection?.playQueue(songs, queueTitle = track.name, finite = true, startVideo = false)
+                                }
+                            },
+                            onAlbumClick = { navigator.navigate(Screen.SpotifyAlbum(it)) },
+                            onArtistClick = { navigator.navigate(Screen.SpotifyArtist(it)) },
+                            onPlaylistClick = { navigator.navigate(Screen.SpotifyPlaylist(it)) },
+                            contentPadding = PaddingValues(bottom = bottomOverlayInset + 16.dp),
+                        )
+                    } else SearchScreen(
                         uiState =
                             if (submitted || !isResultsPage) {
                                 searchUiState
