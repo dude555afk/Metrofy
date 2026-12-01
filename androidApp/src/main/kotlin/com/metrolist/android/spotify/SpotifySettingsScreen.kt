@@ -38,7 +38,6 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
     var refreshing by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(oauthManager.isConnected()) }
     var useSpotifySearch by remember { mutableStateOf(SpotifySurfacePreferences.isSearchEnabled(context)) }
-    var useSpotifyHome by remember { mutableStateOf(SpotifySurfacePreferences.isHomeEnabled(context)) }
     var useSpotifyLibrary by remember { mutableStateOf(SpotifySurfacePreferences.isLibraryEnabled(context)) }
 
     DisposableEffect(lifecycleOwner, oauthManager) {
@@ -64,10 +63,6 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
             RowSwitch("Use Spotify for Search", useSpotifySearch) {
                 useSpotifySearch = it
                 SpotifySurfacePreferences.setSearchEnabled(context, it)
-            }
-            RowSwitch("Use Spotify Home feed", useSpotifyHome) {
-                useSpotifyHome = it
-                SpotifySurfacePreferences.setHomeEnabled(context, it)
             }
             RowSwitch("Use Spotify Library", useSpotifyLibrary) {
                 useSpotifyLibrary = it
