@@ -160,8 +160,8 @@ private fun RowSwitch(
     title: String,
     checked: Boolean,
     enabled: Boolean = true,
-    onCheckedChange: (Boolean) -> Unit,
     description: String? = null,
+    onCheckedChange: (Boolean) -> Unit,
 ) {
     androidx.compose.foundation.layout.Row(
         modifier = Modifier.fillMaxWidth(),
