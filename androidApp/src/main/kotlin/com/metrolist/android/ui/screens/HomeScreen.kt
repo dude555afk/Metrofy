@@ -30,6 +30,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Card
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -61,11 +64,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalStartupPresentation
@@ -76,6 +81,10 @@ import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.HomeViewModel
+import com.metrolist.android.viewmodels.SpotifyBrowseViewModel
+import com.metrolist.android.spotify.SpotifySurfacePreferences
+import com.metrolist.spotify.models.SpotifyHomeFeedSection
+import com.metrolist.spotify.models.SpotifyHomeFeedItem
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
@@ -101,6 +110,7 @@ import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
+import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.screens.HomeContent
@@ -152,6 +162,14 @@ fun HomeScreen(
     val currentSong = playerConnection?.currentSong?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
     val isPlaying = playerConnection?.isPlaying?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
     val database: MusicDatabase = koinInject()
+    val spotifyBrowseViewModel: SpotifyBrowseViewModel = koinViewModel()
+    val spotifyBrowseState by spotifyBrowseViewModel.state.collectAsStateWithLifecycle()
+    val spotifyEnabled by SpotifySurfacePreferences.enabled(context).collectAsState()
+    val useSpotifyHome by SpotifySurfacePreferences.homeEnabled(context).collectAsState()
+    LaunchedEffect(spotifyEnabled, useSpotifyHome) {
+        if (spotifyEnabled && useSpotifyHome) spotifyBrowseViewModel.loadHome()
+        else spotifyBrowseViewModel.clearHome()
+    }
     val scope = rememberCoroutineScope()
     val networkState by PlaybackNetworkStateStore.state.collectAsStateWithLifecycle()
     val cachedSongIds by remember(database) {
@@ -293,6 +311,15 @@ fun HomeScreen(
                     }.focusGroup()
                     .focusRestorer(),
             header = {
+                if (spotifyEnabled && useSpotifyHome) {
+                    spotifyBrowseState.homeFeed?.sections.orEmpty().forEachIndexed { index, section ->
+                        item(key = "spotify_home_section_$index") {
+                            SpotifyHomeFeedShelf(section, onNavigateToAlbum, onNavigateToArtist) {
+                                onNavigateToPlaylist(it, null)
+                            }
+                        }
+                    }
+                }
                 if (isTv) {
                     item(key = "tv_refresh") {
                         Button(
@@ -480,6 +507,67 @@ private fun HomeSpeedDialSurpriseMenu(
                     },
             ) {
                 Text(stringResource(if (isPinned) Res.string.unpin_from_speed_dial else Res.string.pin_to_speed_dial))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpotifyHomeFeedShelf(
+    section: SpotifyHomeFeedSection,
+    onAlbumClick: (String) -> Unit,
+    onArtistClick: (String) -> Unit,
+    onPlaylistClick: (String) -> Unit,
+) {
+    if (section.items.isEmpty()) return
+    Column(Modifier.fillMaxWidth()) {
+        SectionTitle(
+            title = section.title?.takeIf { it.isNotBlank() } ?: "Made for you",
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        HorizontalMultiBrowseCarousel(
+            state = rememberCarouselState { section.items.size },
+            preferredItemWidth = 156.dp,
+            itemSpacing = 8.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        ) { index ->
+            val item = section.items[index]
+            val title: String
+            val subtitle: String
+            val imageUrl: String?
+            val onClick: () -> Unit
+            when (item) {
+                is SpotifyHomeFeedItem.Playlist -> {
+                    title = item.name
+                    subtitle = item.ownerName ?: "Playlist"
+                    imageUrl = item.imageUrl
+                    onClick = { onPlaylistClick(item.id) }
+                }
+                is SpotifyHomeFeedItem.Album -> {
+                    title = item.name
+                    subtitle = item.artists.joinToString { it.name }
+                    imageUrl = item.imageUrl
+                    onClick = { onAlbumClick(item.id) }
+                }
+                is SpotifyHomeFeedItem.Artist -> {
+                    title = item.name
+                    subtitle = "Artist"
+                    imageUrl = item.imageUrl
+                    onClick = { onArtistClick(item.id) }
+                }
+            }
+            Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().height(148.dp),
+                    )
+                    Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                }
             }
         }
     }

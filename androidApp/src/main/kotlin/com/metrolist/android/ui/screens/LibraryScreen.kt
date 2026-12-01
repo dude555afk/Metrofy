@@ -47,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -209,7 +210,7 @@ fun LibraryScreen(
     val currentRootActive by rememberUpdatedState(rootActive)
     val navigationScope = key(rootActive) { rememberCoroutineScope() }
     val context = LocalContext.current
-    val spotifyLibraryEnabled = remember(context) { SpotifySurfacePreferences.isLibraryEnabled(context) }
+    val spotifyLibraryEnabled by SpotifySurfacePreferences.enabled(context).collectAsState()
     val spotifyBrowseViewModel: SpotifyBrowseViewModel = koinViewModel()
     val spotifyBrowseState by spotifyBrowseViewModel.state.collectAsStateWithLifecycle()
     val spotifyMapper: SpotifyYouTubeMapper = koinInject()

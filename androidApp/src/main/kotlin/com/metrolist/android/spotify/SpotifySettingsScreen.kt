@@ -11,6 +11,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +38,11 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(oauthManager.isConnected()) }
-    var useSpotifySearch by remember { mutableStateOf(SpotifySurfacePreferences.isSearchEnabled(context)) }
-    var useSpotifyLibrary by remember { mutableStateOf(SpotifySurfacePreferences.isLibraryEnabled(context)) }
+    val spotifyEnabled by SpotifySurfacePreferences.enabled(context).collectAsState()
+    val canvasEnabled by SpotifySurfacePreferences.canvasEnabled(context).collectAsState()
+    val useSpotifySearch by SpotifySurfacePreferences.searchEnabled(context).collectAsState()
+    val useSpotifyHome by SpotifySurfacePreferences.homeEnabled(context).collectAsState()
+    val spotifyHomeOnly by SpotifySurfacePreferences.homeOnlyEnabled(context).collectAsState()
 
     DisposableEffect(lifecycleOwner, oauthManager) {
         val observer = LifecycleEventObserver { _, event ->
@@ -59,14 +63,13 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
         )
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Spotify surfaces", style = MaterialTheme.typography.titleMedium)
-            RowSwitch("Use Spotify for Search", useSpotifySearch) {
-                useSpotifySearch = it
-                SpotifySurfacePreferences.setSearchEnabled(context, it)
-            }
-            RowSwitch("Use Spotify Library", useSpotifyLibrary) {
-                useSpotifyLibrary = it
-                SpotifySurfacePreferences.setLibraryEnabled(context, it)
+            Text("Options", style = MaterialTheme.typography.titleMedium)
+            RowSwitch("Enable Spotify", spotifyEnabled, connected) { SpotifySurfacePreferences.setEnabled(context, it) }
+            RowSwitch("Enable Spotify Canvas", canvasEnabled, connected) { SpotifySurfacePreferences.setCanvasEnabled(context, it) }
+            if (connected && spotifyEnabled) {
+                RowSwitch("Use Spotify for Search", useSpotifySearch) { SpotifySurfacePreferences.setSearchEnabled(context, it) }
+                RowSwitch("Use Spotify for Home", useSpotifyHome) { SpotifySurfacePreferences.setHomeEnabled(context, it) }
+                if (useSpotifyHome) RowSwitch("Spotify Home Only", spotifyHomeOnly) { SpotifySurfacePreferences.setHomeOnlyEnabled(context, it) }
             }
         }
         if (connected) {
@@ -135,6 +138,7 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
 private fun RowSwitch(
     title: String,
     checked: Boolean,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     androidx.compose.foundation.layout.Row(
@@ -143,6 +147,6 @@ private fun RowSwitch(
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
         Text(title, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }

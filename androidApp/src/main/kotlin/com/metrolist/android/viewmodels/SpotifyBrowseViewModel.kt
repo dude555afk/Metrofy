@@ -8,6 +8,7 @@ import com.metrolist.spotify.models.SpotifyAlbum
 import com.metrolist.spotify.models.SpotifyArtist
 import com.metrolist.spotify.models.SpotifyPlaylist
 import com.metrolist.spotify.models.SpotifyTrack
+import com.metrolist.spotify.models.SpotifyHomeFeed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +21,7 @@ data class SpotifyBrowseState(
     val artists: List<SpotifyArtist> = emptyList(),
     val playlists: List<SpotifyPlaylist> = emptyList(),
     val likedSongs: List<SpotifyTrack> = emptyList(),
+    val homeFeed: SpotifyHomeFeed? = null,
     val loading: Boolean = false,
     val error: String? = null,
 )
@@ -87,6 +89,17 @@ class SpotifyBrowseViewModel(
             }
         }
     }
+
+    fun loadHome() {
+        viewModelScope.launch {
+            if (!Spotify.isAuthenticated()) { _state.value = _state.value.copy(homeFeed = null, loading = false); return@launch }
+            _state.value = _state.value.copy(loading = true, error = null)
+            val result = withContext(Dispatchers.IO) { Spotify.home(sectionItemsLimit = 10) }
+            result.onSuccess { _state.value = _state.value.copy(homeFeed = it, loading = false) }
+                .onFailure { _state.value = _state.value.copy(homeFeed = null, loading = false, error = it.message) }
+        }
+    }
+    fun clearHome() { _state.value = _state.value.copy(homeFeed = null) }
 
     fun clearSearch() {
         _state.value = SpotifyBrowseState()
