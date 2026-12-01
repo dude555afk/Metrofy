@@ -1115,6 +1115,51 @@ object Spotify {
         val uid: String,
     )
 
+    // ── Library Albums (GQL: libraryV3 with Albums filter) ───────────────
+
+    suspend fun myAlbums(
+        limit: Int = 50,
+        offset: Int = 0,
+    ): Result<SpotifyPaging<SpotifyAlbum>> =
+        runCatching {
+            val vars =
+                buildJsonObject {
+                    putJsonArray("filters") { add("Albums") }
+                    put("order", null as String?)
+                    put("textFilter", "")
+                    putJsonArray("features") {
+                        add("LIKED_SONGS")
+                        add("YOUR_EPISODES_V2")
+                        add("PRERELEASES")
+                        add("EVENTS")
+                    }
+                    put("limit", limit)
+                    put("offset", offset)
+                    put("flatten", false)
+                    putJsonArray("expandedFolders") {}
+                    put("folderUri", null as String?)
+                    put("includeFoldersWhenFlattening", true)
+                }
+            val response = graphqlPost(operationName = "libraryV3", variables = vars)
+            val libraryData = response.obj("data")?.obj("me")?.obj("libraryV3")
+                ?: throw SpotifyException(500, "Invalid Spotify album library response")
+            val albums = libraryData.arr("items")?.mapNotNull { element ->
+                val wrapper = element.jsonObject.obj("item") ?: return@mapNotNull null
+                val typeName = wrapper.str("__typename") ?: ""
+                if (!typeName.contains("Album", ignoreCase = true)) return@mapNotNull null
+                val data = wrapper.obj("data") ?: return@mapNotNull null
+                if (data.str("__typename") != "Album") return@mapNotNull null
+                parseGqlSearchAlbum(data)
+            }.orEmpty()
+            val pagingInfo = libraryData.obj("pagingInfo")
+            SpotifyPaging(
+                items = albums,
+                total = libraryData.int("totalCount") ?: albums.size,
+                limit = pagingInfo?.int("limit") ?: limit,
+                offset = pagingInfo?.int("offset") ?: offset,
+            )
+        }
+
     // ── Liked Songs (GQL: fetchLibraryTracks) ───────────────────────────
 
     suspend fun likedSongs(
