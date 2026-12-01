@@ -36,6 +36,10 @@ class SpotifyBrowseViewModel(
             return
         }
         viewModelScope.launch {
+            if (!Spotify.isAuthenticated()) {
+                _state.value = _state.value.copy(loading = false, error = "Connect your Spotify account in Settings.")
+                return@launch
+            }
             _state.value = _state.value.copy(loading = true, error = null)
             val result = withContext(Dispatchers.IO) {
                 Spotify.search(query, types = listOf("track", "album", "artist", "playlist"), limit = 20)
@@ -56,18 +60,29 @@ class SpotifyBrowseViewModel(
 
     fun loadLibrary() {
         viewModelScope.launch {
+            if (!Spotify.isAuthenticated()) {
+                _state.value = _state.value.copy(loading = false, error = "Connect your Spotify account in Settings.")
+                return@launch
+            }
             _state.value = _state.value.copy(loading = true, error = null)
             withContext(Dispatchers.IO) {
-                val playlists = Spotify.myPlaylists(limit = 50).getOrNull()?.items.orEmpty()
-                val artists = Spotify.myArtists(limit = 50).getOrNull()?.items.orEmpty()
-                val liked = Spotify.likedSongs(limit = 50).getOrNull()?.items.orEmpty().map { it.track }
-                val albums = Spotify.myAlbums(limit = 50).getOrNull()?.items.orEmpty()
+                val playlistsResult = Spotify.myPlaylists(limit = 50)
+                val artistsResult = Spotify.myArtists(limit = 50)
+                val likedResult = Spotify.likedSongs(limit = 50)
+                val albumsResult = Spotify.myAlbums(limit = 50)
+                val playlists = playlistsResult.getOrNull()?.items.orEmpty()
+                val artists = artistsResult.getOrNull()?.items.orEmpty()
+                val liked = likedResult.getOrNull()?.items.orEmpty().map { it.track }
+                val albums = albumsResult.getOrNull()?.items.orEmpty()
+                val failure = listOf(playlistsResult, artistsResult, likedResult, albumsResult)
+                    .firstOrNull { it.isFailure }?.exceptionOrNull()?.message
                 _state.value = _state.value.copy(
                     playlists = playlists,
                     artists = artists,
                     likedSongs = liked,
                     albums = albums,
                     loading = false,
+                    error = failure?.takeIf { playlists.isEmpty() && artists.isEmpty() && liked.isEmpty() && albums.isEmpty() },
                 )
             }
         }
