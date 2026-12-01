@@ -93,6 +93,10 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
+import com.metrolist.android.viewmodels.SpotifyBrowseViewModel
+import com.metrolist.android.spotify.SpotifySurfacePreferences
+import com.metrolist.android.spotify.SpotifyLikedSongsQueue
+import com.metrolist.android.spotify.SpotifyYouTubeMapper
 import com.metrolist.android.viewmodels.loadOrderedCachedSongs
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
@@ -182,6 +186,9 @@ fun LibraryScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
     onNavigateToPlaylistImport: () -> Unit = {},
+    onNavigateToSpotifyAlbum: (String) -> Unit = {},
+    onNavigateToSpotifyPlaylist: (String) -> Unit = {},
+    onNavigateToSpotifyArtist: (String) -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Long> = emptyFlow(),
     viewModel: LibraryViewModel = koinViewModel(),
@@ -201,6 +208,13 @@ fun LibraryScreen(
     val currentRootActive by rememberUpdatedState(rootActive)
     val navigationScope = key(rootActive) { rememberCoroutineScope() }
     val context = LocalContext.current
+    val spotifyLibraryEnabled = remember(context) { SpotifySurfacePreferences.isLibraryEnabled(context) }
+    val spotifyBrowseViewModel: SpotifyBrowseViewModel = koinViewModel()
+    val spotifyBrowseState by spotifyBrowseViewModel.state.collectAsStateWithLifecycle()
+    val spotifyMapper: SpotifyYouTubeMapper = koinInject()
+    LaunchedEffect(spotifyLibraryEnabled) {
+        if (spotifyLibraryEnabled) spotifyBrowseViewModel.loadLibrary()
+    }
     val database: MusicDatabase = koinInject()
     val scope = rememberCoroutineScope()
     var searchQuery by remember { mutableStateOf("") }
@@ -768,7 +782,27 @@ fun LibraryScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (LocalIsTv.current) {
+        if (spotifyLibraryEnabled) {
+            SpotifyLibrarySurface(
+                state = spotifyBrowseState,
+                onRefresh = spotifyBrowseViewModel::loadLibrary,
+                onLikedSongsClick = {
+                    scope.launch {
+                        val songs = SpotifyLikedSongsQueue(spotifyMapper).load()
+                        if (songs.isNotEmpty()) playerConnection?.playQueue(
+                            songs,
+                            queueTitle = "Liked Songs",
+                            finite = true,
+                            startVideo = false,
+                        )
+                    }
+                },
+                onAlbumClick = onNavigateToSpotifyAlbum,
+                onArtistClick = onNavigateToSpotifyArtist,
+                onPlaylistClick = onNavigateToSpotifyPlaylist,
+                contentPadding = PaddingValues(bottom = miniPlayerInset + 16.dp),
+            )
+        } else if (LocalIsTv.current) {
             Box(Modifier.fillMaxSize()) { content() }
         } else {
             var userRefreshing by remember { mutableStateOf(false) }
