@@ -37,7 +37,7 @@ import org.jetbrains.compose.resources.stringResource
 fun IntegrationsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToListenTogether: () -> Unit,
-    onNavigateToSpotify: () -> Unit,
+    onNavigateToSpotify: (() -> Unit)? = null,
     initialPage: SettingsPageId? = null,
 ) {
     val copiedMessage = stringResource(Res.string.copied)
