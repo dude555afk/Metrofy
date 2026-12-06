@@ -105,6 +105,7 @@ data class SharedIntegrationsHost(
     val onCopyText: (String, String) -> Unit = { _, _ -> },
     val onShareText: ((String) -> Unit)? = null,
     val onMessage: (String) -> Unit = {},
+    val onOpenSpotify: (() -> Unit)? = null,
 )
 
 data class IntegrationPlaybackState(
@@ -172,9 +173,15 @@ fun SharedIntegrationsScreen(
             bottomContentPadding = host.bottomContentPadding,
             initialPage = host.initialPage?.takeUnless { it == SettingsPageId.LISTEN_TOGETHER },
             singlePane = true,
-            externalPages = setOf(SettingsPageId.LISTEN_TOGETHER),
+            externalPages = buildSet {
+                add(SettingsPageId.LISTEN_TOGETHER)
+                if (host.platform == SettingsPlatform.ANDROID && host.onOpenSpotify != null) {
+                    add(SettingsPageId.SPOTIFY)
+                }
+            },
             onOpenPage = { page ->
                 when (page) {
+                    SettingsPageId.SPOTIFY -> host.onOpenSpotify?.invoke()
                     SettingsPageId.LISTEN_TOGETHER -> host.onOpenListenTogether?.invoke() ?: run { showListenTogether = true }
                     else -> Unit
                 }
@@ -735,11 +742,21 @@ private fun buildIntegrationsRegistry(
                 ),
         )
     }
+    if (host.platform == SettingsPlatform.ANDROID && host.onOpenSpotify != null) {
+        builder.customPage(
+            id = SettingsPageId.SPOTIFY,
+            title = "Spotify Integration",
+            subtitle = "Connect and manage your Spotify account",
+            icon = MetrolistIcons.Outlined.AddLink,
+            tone = SettingsTone.GREEN,
+        )
+    }
     builder.rootGroup(
-        stringResource(Res.string.integrations),
+        stringResource(Res.string.general),
         *listOfNotNull(
             SettingsPageId.DISCORD,
             SettingsPageId.LAST_FM,
+            SettingsPageId.SPOTIFY.takeIf { host.platform == SettingsPlatform.ANDROID && host.onOpenSpotify != null },
             SettingsPageId.LISTEN_BRAINZ,
             SettingsPageId.DEVICE_CONNECT.takeIf { host.deviceConnect != null },
             SettingsPageId.LISTEN_TOGETHER.takeIf { host.listenTogetherManager != null || host.onOpenListenTogether != null },

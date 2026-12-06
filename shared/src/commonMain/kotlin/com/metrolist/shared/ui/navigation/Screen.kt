@@ -138,6 +138,9 @@ sealed class Screen : NavKey {
     data object LastFm : Screen()
 
     @Serializable
+    data object SpotifySettings : Screen()
+
+    @Serializable
     data object ListenBrainz : Screen()
 
     @Serializable

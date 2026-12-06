@@ -2737,6 +2737,7 @@ fun getEntryProvider(
             IntegrationsScreen(
                 onNavigateBack = { navigator.goBack() },
                 onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
+                onNavigateToSpotify = { navigator.navigate(Screen.SpotifySettings) },
             )
         }
 
@@ -2820,6 +2821,10 @@ fun getEntryProvider(
                 onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogetherSettings) },
                 initialPage = SettingsPageId.LAST_FM,
             )
+        }
+
+        entry<Screen.SpotifySettings>(metadata = navTabMetadata) {
+            com.metrolist.android.spotify.SpotifySettingsScreen(onBack = { navigator.goBack() })
         }
 
         entry<Screen.ListenBrainz>(metadata = navTabMetadata) {
