@@ -505,6 +505,7 @@ enum class LyricsProvider {
     LRCLIB,
     KUGOU,
     PAXSENIX,
+    SPOTIFY,
     YOUTUBESUBTITLE,
     YOUTUBE,
     ;
@@ -513,7 +514,7 @@ enum class LyricsProvider {
         val alwaysLastFallbacks: List<LyricsProvider> = listOf(YOUTUBESUBTITLE, YOUTUBE)
 
         val userConfigurable: List<LyricsProvider> =
-            listOf(LYPRIO, BETTERLYRICS, LRCRED, UNISON, LRCLIB, KUGOU, PAXSENIX)
+            listOf(LYPRIO, BETTERLYRICS, LRCRED, UNISON, LRCLIB, KUGOU, PAXSENIX, SPOTIFY)
 
         private val legacyDefaultUserOrders =
             listOf(
@@ -537,6 +538,7 @@ enum class LyricsProvider {
                 "LrcLib" -> LRCLIB
                 "KuGou" -> KUGOU
                 "Paxsenix" -> PAXSENIX
+                "Spotify" -> SPOTIFY
                 "SimpMusic" -> SIMPMUSIC
                 "YouTubeSubtitle", "YouTube Subtitle" -> YOUTUBESUBTITLE
                 "YouTube Music", "YouTube" -> YOUTUBE
@@ -571,7 +573,7 @@ enum class LyricsProvider {
             if (isLegacyDefaultUserOrder(csv, parsed)) {
                 return userConfigurable.toSet()
             }
-            return parsed.toSet()
+            return if (Settings.shared.enableSpotifyLyrics) parsed.toSet() + SPOTIFY else parsed.toSet()
         }
 
         private fun isLegacyDefaultUserOrder(
