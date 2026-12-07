@@ -73,13 +73,11 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
             RowSwitch(
                 "Enable Spotify Canvas",
                 canvasEnabled,
-                connected,
                 description = "Play Spotify Canvas videos behind the full-screen player when available",
             ) { SpotifySurfacePreferences.setCanvasEnabled(context, it) }
             RowSwitch(
                 "Enable Spotify Lyrics",
                 spotifyLyricsEnabled,
-                connected,
                 description = "Use Spotify's synced lyrics when available",
             ) { SpotifySurfacePreferences.setLyricsEnabled(context, it) }
             if (connected && spotifyEnabled) {
