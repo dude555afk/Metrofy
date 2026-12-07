@@ -40,6 +40,7 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
     var connected by remember { mutableStateOf(oauthManager.isConnected()) }
     val spotifyEnabled by SpotifySurfacePreferences.enabled(context).collectAsState()
     val canvasEnabled by SpotifySurfacePreferences.canvasEnabled(context).collectAsState()
+    val spotifyLyricsEnabled by SpotifySurfacePreferences.lyricsEnabled(context).collectAsState()
     val useSpotifySearch by SpotifySurfacePreferences.searchEnabled(context).collectAsState()
     val useSpotifyHome by SpotifySurfacePreferences.homeEnabled(context).collectAsState()
     val spotifyHomeOnly by SpotifySurfacePreferences.homeOnlyEnabled(context).collectAsState()
@@ -75,6 +76,12 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
                 connected,
                 description = "Play Spotify Canvas videos behind the full-screen player when available",
             ) { SpotifySurfacePreferences.setCanvasEnabled(context, it) }
+            RowSwitch(
+                "Enable Spotify Lyrics",
+                spotifyLyricsEnabled,
+                connected,
+                description = "Use Spotify's synced lyrics when available",
+            ) { SpotifySurfacePreferences.setLyricsEnabled(context, it) }
             if (connected && spotifyEnabled) {
                 RowSwitch(
                     "Use Spotify for search",
