@@ -1,6 +1,7 @@
 package com.metrolist.android.di
 
 import com.metrolist.android.spotify.SpotifyOAuthManager
+import com.metrolist.android.spotify.SpotifyLyricsProvider
 import com.metrolist.android.spotify.SpotifyDeepLinkHandler
 import com.metrolist.android.spotify.SpotifyMatchPreferenceLearner
 import com.metrolist.android.spotify.SpotifyMetadataRegistry
