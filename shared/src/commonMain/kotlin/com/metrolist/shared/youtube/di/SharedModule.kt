@@ -17,6 +17,7 @@ import com.metrolist.shared.api.lyrics.LyprioLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsClient
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
+import com.metrolist.shared.api.lyrics.SpotifyLyricsFetcher
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.repository.LyricsRepository
@@ -98,6 +99,7 @@ val sharedModule =
                         signingKeyBase64 = BuildConfig.LYPRIO_HMAC_KEY,
                         allowInsecureHttp = BuildConfig.DEBUG,
                     ),
+                spotifyLyricsProvider = getOrNull<SpotifyLyricsFetcher>(),
             )
         }
         single<LyricsFetcher> { get<LyricsClient>() }
