@@ -450,7 +450,7 @@ class Settings(
     var hasCanvasToggle = false
 
     val isCanvasEnabled: Boolean
-        get() = if (hasCanvasToggle) playerCanvasEnabled else enableAnimatedCovers
+        get() = (if (hasCanvasToggle) playerCanvasEnabled else enableAnimatedCovers) || enableSpotifyCanvas
 
     val isAnimatedArtworkOrCanvasEnabled: Boolean
         get() = isCanvasEnabled || enableAnimatedCovers
