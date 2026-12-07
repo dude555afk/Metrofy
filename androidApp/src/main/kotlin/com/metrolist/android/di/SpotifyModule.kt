@@ -9,6 +9,7 @@ import com.metrolist.android.spotify.SpotifyRecommendationEngine
 import com.metrolist.android.spotify.SpotifyTrackMatcher
 import com.metrolist.android.spotify.SpotifyYouTubeMapper
 import com.metrolist.shared.api.YouTubeRepository
+import com.metrolist.shared.api.lyrics.SpotifyLyricsFetcher
 import com.metrolist.shared.db.MusicDatabase
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
@@ -16,6 +17,7 @@ import org.koin.dsl.module
 val spotifyModule =
     module {
         single { SpotifyOAuthManager(androidContext()) }
+        single<SpotifyLyricsFetcher> { SpotifyLyricsProvider(get()) }
         single { SpotifyMetadataRegistry() }
         single { SpotifyMatchPreferenceLearner(androidContext()) }
         single { SpotifyTrackMatcher(get()) }
