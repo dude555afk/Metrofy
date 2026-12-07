@@ -912,10 +912,14 @@ class PlayerViewModel(
             }
     }
 
-    private fun activeCanvasSources(): Set<CanvasContentSource> =
-        CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources).filterTo(mutableSetOf()) {
+    private fun activeCanvasSources(): Set<CanvasContentSource> {
+        val configured = CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources).toMutableSet()
+        if (Settings.shared.enableSpotifyCanvas) configured += CanvasContentSource.SPOTIFY_CANVAS
+        else configured -= CanvasContentSource.SPOTIFY_CANVAS
+        return configured.filterTo(mutableSetOf()) {
             it.isEnabled(Settings.shared.isCanvasEnabled, Settings.shared.enableAnimatedCovers)
         }
+    }
 
     private suspend fun loadAnimatedCovers(
         song: SongItem,
