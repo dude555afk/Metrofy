@@ -40,6 +40,7 @@ class LyricsClient(
     httpClient: HttpClient,
     youtubeLyricsApi: YouTubeLyricsApi,
     private val lyprioLyricsProvider: LyprioLyricsProvider?,
+    private val spotifyLyricsProvider: SpotifyLyricsFetcher? = null,
 ) : LyricsFetcher {
     private val betterLyricsProvider = BetterLyricsProvider(httpClient)
     private val unisonLyricsProvider = UnisonProvider(httpClient)
@@ -110,6 +111,12 @@ class LyricsClient(
 
             LyricsProvider.PAXSENIX -> {
                 result("Paxsenix") { paxsenixLyricsProvider.getLyrics(title, artist, duration, album) }
+            }
+
+            LyricsProvider.SPOTIFY -> {
+                if (Settings.shared.enableSpotifyLyrics) {
+                    result("Spotify") { spotifyLyricsProvider?.getLyrics(videoId.orEmpty(), title, artist, durationMs, album) }
+                } else null
             }
 
             LyricsProvider.YOUTUBESUBTITLE -> {
