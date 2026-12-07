@@ -210,7 +210,7 @@ val LyricsProvider.supportedTimingKinds: Set<LyricsTimingKind>
                 setOf(LyricsTimingKind.LINE_SYNCED)
             }
 
-            LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE -> {
+            LyricsProvider.LRCLIB, LyricsProvider.YOUTUBE, LyricsProvider.SPOTIFY -> {
                 setOf(LyricsTimingKind.LINE_SYNCED, LyricsTimingKind.UNSYNCED)
             }
 
