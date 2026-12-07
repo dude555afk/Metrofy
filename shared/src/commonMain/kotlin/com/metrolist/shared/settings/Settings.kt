@@ -322,6 +322,7 @@ class Settings(
     var spotifySession by preference("")
     var enableSpotify by preference(EnableSpotifyKey, false)
     var enableSpotifyCanvas by preference(EnableSpotifyCanvasKey, true)
+    var enableSpotifyLyrics by preference("enableSpotifyLyrics", true)
     var useSpotifySearch by preference(UseSpotifySearchKey, false)
     var useSpotifyHome by preference(UseSpotifyHomeKey, false)
     var spotifyHomeOnly by preference(SpotifyHomeOnlyKey, false)
