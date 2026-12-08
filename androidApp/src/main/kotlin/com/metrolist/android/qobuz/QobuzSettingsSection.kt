@@ -176,6 +176,13 @@ private fun QobuzBackendHealthSection(currentBackend: QobuzBackend) {
         if (!loading) {
             loading = true
             scope.launch {
+                val settings = Settings.shared
+                QobuzAudioProvider.configureEndpoints(
+                    squid = settings.qobuzSquidEndpoint,
+                    kenny = settings.qobuzKennyEndpoint,
+                    trypt = settings.qobuzTryptEndpoint,
+                    jumo = settings.qobuzJumoEndpoint,
+                )
                 results = QobuzBackendHealthChecker.checkAll()
                 loading = false
             }
