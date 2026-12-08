@@ -1088,16 +1088,18 @@ class MusicService :
                     firstQobuzSettingsEmission = false
                     return@collect
                 }
-                val engine = media3Player ?: return@collect
-                val mediaId = player.currentSong.value?.id ?: return@collect
-                val currentIndex = engine.currentMediaItemIndex
-                val currentPosition = engine.currentPosition
-                val wasPlaying = engine.isPlaying
-                QobuzAudioProvider.invalidate(mediaId)
-                engine.stop()
-                engine.seekTo(currentIndex, currentPosition)
-                engine.prepare()
-                if (wasPlaying) engine.play()
+                withContext(Dispatchers.Main.immediate) {
+                    val engine = media3Player ?: return@withContext
+                    val mediaId = player.currentSong.value?.id ?: return@withContext
+                    val currentIndex = engine.currentMediaItemIndex
+                    val currentPosition = engine.currentPosition
+                    val wasPlaying = engine.isPlaying
+                    QobuzAudioProvider.invalidate(mediaId)
+                    engine.stop()
+                    engine.seekTo(currentIndex, currentPosition)
+                    engine.prepare()
+                    if (wasPlaying) engine.play()
+                }
             }
         }
         serviceScope.launch {
