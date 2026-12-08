@@ -11,6 +11,7 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.ExoPlaybackBenchmarkPlayer
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.qobuz.QobuzStreamResolver
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.PlaylistWidgetManager
 import com.metrolist.innertubex.InnerTube
@@ -30,6 +31,7 @@ import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkEnvironment
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.DefaultStreamResolver
+import com.metrolist.shared.youtube.playback.StreamResolver
 import com.metrolist.shared.youtube.playback.LocalAudioSource
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +45,14 @@ val appModule =
     module {
         single<CoroutineScope> {
             CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        }
+
+        single<StreamResolver> {
+            QobuzStreamResolver(
+                delegate = get<DefaultStreamResolver>(),
+                metadataRegistry = get(),
+                databaseDao = get(),
+            )
         }
 
         single<MusicDatabase> {
