@@ -59,6 +59,7 @@ import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
+import com.metrolist.android.qobuz.QobuzMatchOverrideDialog
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playback.launchSystemEqualizer
@@ -186,6 +187,7 @@ fun PlayerMenu(
     val isTv = LocalIsTv.current
     val menuSheetState = rememberModalSheetState()
     var showPlaybackSpeed by remember { mutableStateOf(false) }
+    var showQobuzMatchDialog by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
     if (showEqualizer) {
         EqualizerDialog(
@@ -241,6 +243,11 @@ fun PlayerMenu(
     }
 
     val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss)
+    if (showQobuzMatchDialog) {
+        currentSong?.toSongItem()?.let { song ->
+            QobuzMatchOverrideDialog(song = song, onDismiss = { showQobuzMatchDialog = false })
+        }
+    }
     MediaMenuBottomSheet(
         onDismissRequest = onDismiss,
         scrollContent = false,
@@ -417,6 +424,16 @@ fun PlayerMenu(
                                                 currentSong?.albumId?.let { albumId -> { onNavigateToAlbum(albumId) } },
                                                 currentSong?.album?.takeIf { it.isNotBlank() },
                                             )?.let(::add)
+                                            if (Settings.shared.enableQobuz && currentSong != null) {
+                                                add(
+                                                    PlayerMenuAction(
+                                                        icon = MetrolistIcons.Outlined.Tune,
+                                                        title = "Override Qobuz match",
+                                                        description = "Manually pick the right Qobuz track when the automatic matcher gets it wrong.",
+                                                        onClick = { showQobuzMatchDialog = true },
+                                                    ),
+                                                )
+                                            }
                                             add(
                                                 PlayerMenuAction(
                                                     icon = MetrolistIcons.Outlined.Info,
