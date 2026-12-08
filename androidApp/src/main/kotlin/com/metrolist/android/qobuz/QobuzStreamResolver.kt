@@ -98,6 +98,7 @@ class QobuzStreamResolver(
             settings.qobuzKennyEndpoint,
             settings.qobuzTryptEndpoint,
             settings.qobuzJumoEndpoint,
+            settings.qobuzMatchOverridesJson,
         ).joinToString("|")
         if (fingerprint != lastSettingsFingerprint) {
             lastSettingsFingerprint = fingerprint
