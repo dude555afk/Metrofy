@@ -292,6 +292,7 @@ private fun providerName(provider: LyricsProvider): String =
             LyricsProvider.UNISON -> Res.string.brand_unison
             LyricsProvider.LRCLIB -> Res.string.brand_lrclib
             LyricsProvider.KUGOU -> Res.string.brand_kugou
+            LyricsProvider.SPOTIFY -> Res.string.brand_spotify
             LyricsProvider.PAXSENIX -> Res.string.brand_paxsenix
             LyricsProvider.YOUTUBESUBTITLE -> Res.string.lyrics_youtube_captions
             LyricsProvider.YOUTUBE -> Res.string.youtube_music
