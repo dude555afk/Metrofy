@@ -424,16 +424,6 @@ fun PlayerMenu(
                                                 currentSong?.albumId?.let { albumId -> { onNavigateToAlbum(albumId) } },
                                                 currentSong?.album?.takeIf { it.isNotBlank() },
                                             )?.let(::add)
-                                            if (Settings.shared.enableQobuz && currentSong != null) {
-                                                add(
-                                                    PlayerMenuAction(
-                                                        icon = MetrolistIcons.Outlined.Tune,
-                                                        title = "Override Qobuz match",
-                                                        description = "Manually pick the right Qobuz track when the automatic matcher gets it wrong.",
-                                                        onClick = { showQobuzMatchDialog = true },
-                                                    ),
-                                                )
-                                            }
                                             add(
                                                 PlayerMenuAction(
                                                     icon = MetrolistIcons.Outlined.Info,
@@ -443,6 +433,22 @@ fun PlayerMenu(
                                             )
                                         },
                                 )
+                            }
+
+                            if (Settings.shared.enableQobuz) {
+                                item {
+                                    PlayerMenuActionGroup(
+                                        actions =
+                                            listOf(
+                                                PlayerMenuAction(
+                                                    icon = MetrolistIcons.Outlined.Tune,
+                                                    title = "Override Qobuz match",
+                                                    description = "Manually pick the right Qobuz track when the automatic matcher gets it wrong.",
+                                                    onClick = { showQobuzMatchDialog = true },
+                                                ),
+                                            ),
+                                    )
+                                }
                             }
 
                             if (uiState.isVideoModeActive && !isInListenTogetherRoom) {
