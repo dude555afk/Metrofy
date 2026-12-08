@@ -89,6 +89,8 @@ class QobuzStreamResolver(
         val backend = runCatching { QobuzBackend.valueOf(settings.qobuzBackend) }
             .getOrDefault(QobuzBackend.MONOKENNY)
         val country = settings.qobuzCountry.trim().uppercase().takeIf { it.matches(Regex("[A-Z]{2}")) } ?: "US"
+        val manualOverride = QobuzMatchOverrides.decode(settings.qobuzMatchOverridesJson)[videoId]
+        val savedMatch = withContext(Dispatchers.IO) { databaseDao.getQobuzMatch(videoId) }
         val fingerprint = listOf(
             settings.enableQobuz.toString(),
             quality.name,
@@ -104,10 +106,11 @@ class QobuzStreamResolver(
             lastSettingsFingerprint = fingerprint
             missUntilMs.clear()
             QobuzAudioProvider.invalidate(videoId)
+            manualOverride?.let { QobuzAudioProvider.invalidate(it.providerMediaId()) }
         }
 
         val now = System.currentTimeMillis()
-        if ((missUntilMs[videoId] ?: 0L) > now) return null
+        if ((missUntilMs[videoId] ?: 0L) > now && manualOverride == null && savedMatch == null) return null
 
         QobuzAudioProvider.configureEndpoints(
             squid = settings.qobuzSquidEndpoint,
@@ -136,8 +139,6 @@ class QobuzStreamResolver(
             qualityCode = QobuzAudioProvider.qualityCodeFor(quality),
         )
 
-        val manualOverride = QobuzMatchOverrides.decode(settings.qobuzMatchOverridesJson)[videoId]
-        val savedMatch = withContext(Dispatchers.IO) { databaseDao.getQobuzMatch(videoId) }
         var effectiveQuery = query
         if ((savedMatch != null && !savedMatch.hires || manualOverride?.hires == false) && query.qualityCode > 6) {
             effectiveQuery = effectiveQuery.copy(qualityCode = 6)
