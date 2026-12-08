@@ -51,7 +51,7 @@ fun QobuzMatchOverrideDialog(
             ?.takeIf { it.isNotEmpty() } ?: song.artists.map { it.name },
         album = spotifyTrack?.album?.name ?: song.album?.name,
         isrc = spotifyTrack?.isrc?.takeIf(String::isNotBlank),
-        durationMs = spotifyTrack?.durationMs?.takeIf { it > 0 }
+        durationMs = spotifyTrack?.durationMs?.takeIf { it > 0 }?.toLong()
             ?: song.duration?.takeIf { it > 0 }?.times(1000L),
         countryCode = settings.qobuzCountry,
         backend = backend.toResolverBackend(),
