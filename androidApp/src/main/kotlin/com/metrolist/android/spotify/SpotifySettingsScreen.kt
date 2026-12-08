@@ -26,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.metrolist.android.BuildConfig
+import com.metrolist.android.qobuz.QobuzSettingsSection
 import org.koin.compose.koinInject
 
 @Composable
@@ -98,6 +99,8 @@ fun SpotifySettingsScreen(onBack: () -> Unit) {
                 ) { SpotifySurfacePreferences.setHomeOnlyEnabled(context, it) }
             }
         }
+        QobuzSettingsSection()
+
         if (connected) {
             OutlinedButton(
                 onClick = {
