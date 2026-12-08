@@ -47,7 +47,7 @@ import com.metrolist.shared.scrobble.PendingScrobble
 const val DATABASE_VERSION = 69
 
 internal val MIGRATION_68_69_SQL =
-    listOf("CREATE TABLE IF NOT EXISTS `qobuz_match` (`youtubeId` TEXT NOT NULL, `qobuzTrackId` TEXT NOT NULL, `hires` INTEGER NOT NULL DEFAULT 0, `bitDepth` INTEGER, `samplingRateKhz` REAL, `matchedAt` INTEGER NOT NULL, PRIMARY KEY(`youtubeId`))")
+    listOf("CREATE TABLE IF NOT EXISTS `qobuz_match` (`youtubeId` TEXT NOT NULL, `qobuzTrackId` TEXT NOT NULL, `hires` INTEGER NOT NULL DEFAULT 0, `bitDepth` INTEGER DEFAULT NULL, `samplingRateKhz` REAL DEFAULT NULL, `matchedAt` INTEGER NOT NULL, PRIMARY KEY(`youtubeId`))")
 
 internal val MIGRATION_67_68_SQL =
     listOf(
