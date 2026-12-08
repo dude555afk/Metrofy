@@ -282,8 +282,9 @@ private fun ProviderLoadingRows() {
 }
 
 @Composable
-private fun providerName(provider: LyricsProvider): String =
-    stringResource(
+private fun providerName(provider: LyricsProvider): String {
+    if (provider == LyricsProvider.SPOTIFY) return "Spotify"
+    return stringResource(
         when (provider) {
             LyricsProvider.USER -> Res.string.lyrics_provider_user
             LyricsProvider.LYPRIO -> Res.string.brand_lyprio
@@ -292,13 +293,13 @@ private fun providerName(provider: LyricsProvider): String =
             LyricsProvider.UNISON -> Res.string.brand_unison
             LyricsProvider.LRCLIB -> Res.string.brand_lrclib
             LyricsProvider.KUGOU -> Res.string.brand_kugou
-            LyricsProvider.SPOTIFY -> Res.string.brand_spotify
             LyricsProvider.PAXSENIX -> Res.string.brand_paxsenix
             LyricsProvider.YOUTUBESUBTITLE -> Res.string.lyrics_youtube_captions
             LyricsProvider.YOUTUBE -> Res.string.youtube_music
             LyricsProvider.AUTO, LyricsProvider.SIMPMUSIC -> error("Provider is not in the manual source list: $provider")
         },
     )
+}
 
 @Composable
 private fun timingLabel(kind: LyricsTimingKind): String =
