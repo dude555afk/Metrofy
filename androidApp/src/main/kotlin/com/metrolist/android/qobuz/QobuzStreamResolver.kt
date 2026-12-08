@@ -128,7 +128,7 @@ class QobuzStreamResolver(
             artists = artists,
             album = spotifyTrack?.album?.name?.takeIf(String::isNotBlank) ?: sourceSong.album?.name,
             isrc = spotifyTrack?.isrc?.takeIf(String::isNotBlank),
-            durationMs = spotifyTrack?.durationMs?.takeIf { it > 0 }
+            durationMs = spotifyTrack?.durationMs?.takeIf { it > 0 }?.toLong()
                 ?: sourceSong.duration?.takeIf { it > 0 }?.times(1000L),
             countryCode = country,
             backend = backend.toResolverBackend(),
