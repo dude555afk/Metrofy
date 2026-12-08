@@ -55,6 +55,7 @@ import com.metrolist.android.constants.MediaSessionConstants
 import com.metrolist.android.data.PlayHistoryRepository
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.qobuz.QobuzAudioProvider
 import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.models.PlaybackPersistenceWriter
 import com.metrolist.android.models.decodePersistPlayerState
@@ -1068,6 +1069,37 @@ class MusicService :
     }
 
     private fun observeSettingsChanges() {
+        serviceScope.launch {
+            var firstQobuzSettingsEmission = true
+            snapshotFlow {
+                listOf(
+                    Settings.shared.enableQobuz.toString(),
+                    Settings.shared.qobuzAudioQuality,
+                    Settings.shared.qobuzBackend,
+                    Settings.shared.qobuzCountry,
+                    Settings.shared.qobuzSquidEndpoint,
+                    Settings.shared.qobuzKennyEndpoint,
+                    Settings.shared.qobuzTryptEndpoint,
+                    Settings.shared.qobuzJumoEndpoint,
+                    Settings.shared.qobuzMatchOverridesJson,
+                ).joinToString("|")
+            }.distinctUntilChanged().collect {
+                if (firstQobuzSettingsEmission) {
+                    firstQobuzSettingsEmission = false
+                    return@collect
+                }
+                val engine = media3Player ?: return@collect
+                val mediaId = player.currentSong.value?.id ?: return@collect
+                val currentIndex = engine.currentMediaItemIndex
+                val currentPosition = engine.currentPosition
+                val wasPlaying = engine.isPlaying
+                QobuzAudioProvider.invalidate(mediaId)
+                engine.stop()
+                engine.seekTo(currentIndex, currentPosition)
+                engine.prepare()
+                if (wasPlaying) engine.play()
+            }
+        }
         serviceScope.launch {
             snapshotFlow { Settings.shared.pauseOnMute }.collect {
                 pauseOnMute.reset()
