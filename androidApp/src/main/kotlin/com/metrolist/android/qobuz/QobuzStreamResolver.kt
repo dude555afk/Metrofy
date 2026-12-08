@@ -82,15 +82,12 @@ class QobuzStreamResolver(
         sourceSong: SongItem?,
     ): PlaybackResource? {
         val settings = Settings.shared
-        if (!settings.enableQobuz || hints.wantVideo || sourceSong == null || sourceSong.isLocal) return null
-
         val quality = runCatching { QobuzAudioQuality.valueOf(settings.qobuzAudioQuality) }
             .getOrDefault(QobuzAudioQuality.CD_QUALITY)
         val backend = runCatching { QobuzBackend.valueOf(settings.qobuzBackend) }
             .getOrDefault(QobuzBackend.MONOKENNY)
         val country = settings.qobuzCountry.trim().uppercase().takeIf { it.matches(Regex("[A-Z]{2}")) } ?: "US"
         val manualOverride = QobuzMatchOverrides.decode(settings.qobuzMatchOverridesJson)[videoId]
-        val savedMatch = withContext(Dispatchers.IO) { databaseDao.getQobuzMatch(videoId) }
         val fingerprint = listOf(
             settings.enableQobuz.toString(),
             quality.name,
@@ -109,6 +106,9 @@ class QobuzStreamResolver(
             manualOverride?.let { QobuzAudioProvider.invalidate(it.providerMediaId()) }
         }
 
+        if (!settings.enableQobuz || hints.wantVideo || sourceSong == null || sourceSong.isLocal) return null
+
+        val savedMatch = withContext(Dispatchers.IO) { databaseDao.getQobuzMatch(videoId) }
         val now = System.currentTimeMillis()
         if ((missUntilMs[videoId] ?: 0L) > now && manualOverride == null && savedMatch == null) return null
 
