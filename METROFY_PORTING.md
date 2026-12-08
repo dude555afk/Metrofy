@@ -63,3 +63,12 @@ Metrofy must not use MetrolistGroup's Sentry project or updater endpoints. Sentr
 - Keep Spotify in the existing Settings → Integrations group. Do not add a Library-specific toggle or a second Integrations navigation level.
 - Search, Library, and Home collect reactive StateFlows backed by the shared Settings store.
 - Home includes top tracks, new releases, and supported personalized Spotify feed sections. Spotify-only mode suppresses the normal v14 Home content.
+## Phase 2c: Qobuz
+
+- Port Metrofy main's `qobuz/` resolver, backend health checks, JSON match overrides, and multi-backend matching logic; preserve FLAC/Hi-Res quality negotiation, ISRC-aware matching, endpoint overrides, and the provider's fallback quality ladder.
+- Integrate Qobuz as an Android `StreamResolver` decorator around v14's `DefaultStreamResolver`. Attempt Qobuz only for audio playback with usable song metadata; any miss or resolver failure falls back to the untouched v14 YouTube resolver.
+- Preserve the exact main preference keys and defaults: `enableQobuz` (false), `qobuzAudioQuality` (`CD_QUALITY`), `qobuzBackend` (`MONOKENNY`), `qobuzCountry` (`US`), `qobuzMatchOverrides` (empty), `qobuzSquidEndpoint`, `qobuzKennyEndpoint`, `qobuzTryptEndpoint`, and `qobuzJumoEndpoint` (all empty).
+- Keep all Qobuz settings at the same location as main: **Settings → Integrations → Spotify**, after Spotify's own options/preload section. Include quality, backend, country, custom endpoints, and live backend health.
+- Persist successful automatic matches in the shared Room database and manual overrides in the existing `qobuzMatchOverrides` preference. Expose manual match correction from the player menu.
+- Qobuz settings and match-override changes invalidate the active stream and reload the current track so changes apply without an app restart.
+- Do not port Smart Shuffle, lyrics widgets, Lock-Screen Lyrics, Music Alarm, or AI services in Phase 2c.
