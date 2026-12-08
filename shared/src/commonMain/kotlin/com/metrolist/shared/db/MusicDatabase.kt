@@ -30,6 +30,7 @@ import com.metrolist.shared.db.entities.PlayCountEntity
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.PlaylistSongMapPreview
+import com.metrolist.shared.db.entities.QobuzMatchEntity
 import com.metrolist.shared.db.entities.PodcastEntity
 import com.metrolist.shared.db.entities.RecognitionHistory
 import com.metrolist.shared.db.entities.RelatedSongMap
@@ -43,7 +44,10 @@ import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.scrobble.PendingScrobble
 
-const val DATABASE_VERSION = 68
+const val DATABASE_VERSION = 69
+
+internal val MIGRATION_68_69_SQL =
+    listOf("CREATE TABLE IF NOT EXISTS `qobuz_match` (`youtubeId` TEXT NOT NULL, `qobuzTrackId` TEXT NOT NULL, `hires` INTEGER NOT NULL DEFAULT 0, `bitDepth` INTEGER, `samplingRateKhz` REAL, `matchedAt` INTEGER NOT NULL, PRIMARY KEY(`youtubeId`))")
 
 internal val MIGRATION_67_68_SQL =
     listOf(
@@ -269,6 +273,7 @@ internal val MIGRATION_53_54_SQL =
         PodcastEntity::class,
         CachedAudioEntity::class,
         PendingScrobble::class,
+        QobuzMatchEntity::class,
     ],
     views = [
         SortedSongArtistMap::class,
