@@ -327,6 +327,17 @@ class Settings(
     var useSpotifyHome by preference(UseSpotifyHomeKey, false)
     var spotifyHomeOnly by preference(SpotifyHomeOnlyKey, false)
 
+    // Metrofy Qobuz integration — preference names/defaults match the legacy main branch.
+    var enableQobuz by preference("enableQobuz", false)
+    var qobuzAudioQuality by preference("qobuzAudioQuality", "CD_QUALITY")
+    var qobuzBackend by preference("qobuzBackend", "MONOKENNY")
+    var qobuzCountry by preference("qobuzCountry", "US")
+    var qobuzMatchOverridesJson by preference("qobuzMatchOverrides", "")
+    var qobuzSquidEndpoint by preference("qobuzSquidEndpoint", "")
+    var qobuzKennyEndpoint by preference("qobuzKennyEndpoint", "")
+    var qobuzTryptEndpoint by preference("qobuzTryptEndpoint", "")
+    var qobuzJumoEndpoint by preference("qobuzJumoEndpoint", "")
+
     private var storedAppLanguage by preference(AppLanguageKey, "SYSTEM")
     var appLanguage: String
         get() = canonicalAppLanguageTag(storedAppLanguage)
