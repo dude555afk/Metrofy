@@ -72,7 +72,7 @@ val sharedModule =
             )
         }
 
-        single<StreamResolver> {
+        single {
             DefaultStreamResolver(
                 extractor = get(),
                 innerTube = get(),
@@ -83,6 +83,8 @@ val sharedModule =
                 localAudioSource = getOrNull<LocalAudioSource>(),
             )
         }
+
+        single<StreamResolver> { get<DefaultStreamResolver>() }
 
         single<MusicVideoResolver> { MusicVideoResolver() }
 
