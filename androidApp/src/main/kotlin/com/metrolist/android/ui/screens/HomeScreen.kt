@@ -246,6 +246,7 @@ fun HomeScreen(
     val initialTvFocusRequester = remember { FocusRequester() }
     RequestTvFocus(initialTvFocusRequester, enabled = rootActive && !showTopRefreshIndicator)
 
+    // Keep the random action on v14's radio path instead of shuffling the visible list.
     fun playRandomHomeContent() {
         if (playerConnection == null) {
             Toast.makeText(context, playerNotReadyText, Toast.LENGTH_SHORT).show()
