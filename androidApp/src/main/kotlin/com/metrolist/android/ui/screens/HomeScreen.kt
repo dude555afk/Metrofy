@@ -101,6 +101,7 @@ import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.home_load_failed
 import com.metrolist.shared.generated.resources.home_offline_empty
 import com.metrolist.shared.generated.resources.no_playable_items
+import com.metrolist.shared.generated.resources.play_random
 import com.metrolist.shared.generated.resources.pin_to_speed_dial
 import com.metrolist.shared.generated.resources.player_not_ready
 import com.metrolist.shared.generated.resources.recognize_music
