@@ -357,6 +357,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 checked = settings.shufflePlaylistFirst,
             ) { settings.shufflePlaylistFirst = it }
             switch(
+                id = "lockScreenLyrics",
+                title = stringResource(Res.string.lock_screen_lyrics),
+                description = stringResource(Res.string.lock_screen_lyrics_desc),
+                checked = settings.lockScreenLyrics,
+            ) { settings.lockScreenLyrics = it }
+            switch(
                 id = "autoDownloadOnLike",
                 title = stringResource(Res.string.auto_download_on_like),
                 checked = settings.autoDownloadOnLike,
