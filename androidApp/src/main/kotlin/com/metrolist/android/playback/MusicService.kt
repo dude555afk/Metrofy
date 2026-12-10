@@ -86,6 +86,11 @@ import com.metrolist.shared.cast.forQueueEntry
 import com.metrolist.shared.cast.isPlayableOn
 import com.metrolist.shared.cast.shouldHandleCastPlaybackEnd
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.repository.LyricsRepository
+import com.metrolist.android.widget.LyricsWidget
+import com.metrolist.android.widget.LyricsWidgetState
 import com.metrolist.shared.deviceconnect.DcPlaybackAction
 import com.metrolist.shared.deviceconnect.DcPlaybackCommand
 import com.metrolist.shared.deviceconnect.DcSyncError
@@ -295,6 +300,13 @@ class MusicService :
     private val musicVideoResolver: MusicVideoResolver by inject()
     private val database: MusicDatabase by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
+    private val lyricsRepository: LyricsRepository by inject()
+    private val lockScreenLyricsDescription = MutableStateFlow<String?>(null)
+    private var lyricsWidgetUpdateJob: Job? = null
+    private var lyricsWidgetFetchJob: Job? = null
+    private var lyricsWidgetTrackId: String? = null
+    private var lyricsWidgetRawText: String? = null
+    private var lyricsWidgetEntries: List<LyricsEntry>? = null
 
     lateinit var player: AndroidPlaybackPlayer
         private set
@@ -623,6 +635,7 @@ class MusicService :
                 isDeviceConnectFollowing = { AndroidDeviceConnect.manager.remote.isFollowing },
                 scope = serviceScope,
                 awaitLikes = { (application as App).startup.await() },
+                lockScreenLyricsDescription = lockScreenLyricsDescription,
             )
         scrobbleManager = ScrobbleManager(serviceScope)
         listeningHistory = AndroidListeningHistory(player, serviceScope, getKoin().get<PlayHistoryRepository>()::recordLocalPlay)
@@ -668,6 +681,7 @@ class MusicService :
         observeAndroidAutoConnection()
         setupMediaSession()
         observePlaybackEvents()
+        observeLyricsWidget()
         observeSmartShuffle()
         observeCastState()
         listeningHistory.start()
@@ -2521,6 +2535,15 @@ class MusicService :
                 }
         }
         super.onStartCommand(intent, flags, startId)
+        when (intent?.action) {
+            LyricsWidget.ACTION_PLAY_PAUSE -> {
+                if (media3Player?.playWhenReady == true) media3Player?.pause() else media3Player?.play()
+            }
+            LyricsWidget.ACTION_UPDATE -> {
+                updateLyricsWidget()
+                if (player.isPlaying.value) startLyricsWidgetUpdates()
+            }
+        }
         if (intent?.action == MusicWidgetReceiver.ACTION_UPDATE_WIDGET) updateWidgetsNow()
         if (intent?.action == ACTION_REFRESH_AUTOMOTIVE_LIBRARY) {
             mediaSession?.let { session ->
@@ -2565,6 +2588,187 @@ class MusicService :
             }
         }
         return START_NOT_STICKY
+    }
+
+    private fun observeLyricsWidget() {
+        serviceScope.launch {
+            combine(
+                player.currentSong,
+                player.isPlaying,
+                snapshotFlow { Settings.shared.lockScreenLyrics },
+            ) { song, playing, enabled -> Triple(song, playing, enabled) }
+                .distinctUntilChanged()
+                .collectLatest { (_, playing, enabled) ->
+                    updateLyricsWidget()
+                    if (playing && (enabled || LyricsWidgetState.installed(this@MusicService))) {
+                        startLyricsWidgetUpdates()
+                    } else {
+                        stopLyricsWidgetUpdates()
+                    }
+                }
+        }
+    }
+
+    private fun startLyricsWidgetUpdates() {
+        if (!player.isPlaying.value) return
+        if (lyricsWidgetUpdateJob?.isActive == true) return
+        lyricsWidgetUpdateJob = serviceScope.launch {
+            while (
+                isActive &&
+                player.isPlaying.value &&
+                (Settings.shared.lockScreenLyrics || LyricsWidgetState.installed(this@MusicService))
+            ) {
+                updateLyricsWidget()
+                delay(250L)
+            }
+            lyricsWidgetUpdateJob = null
+        }
+    }
+
+    private fun stopLyricsWidgetUpdates() {
+        lyricsWidgetUpdateJob?.cancel()
+        lyricsWidgetUpdateJob = null
+    }
+
+    private fun updateLyricsWidget() {
+        if (!::player.isInitialized) return
+        val widgetInstalled = LyricsWidgetState.installed(this)
+        val lockScreenEnabled = Settings.shared.lockScreenLyrics
+        if (!widgetInstalled && !lockScreenEnabled) {
+            lockScreenLyricsDescription.value = null
+            return
+        }
+
+        val song = player.currentSong.value
+        if (song == null) {
+            lyricsWidgetFetchJob?.cancel()
+            lyricsWidgetTrackId = null
+            lyricsWidgetRawText = null
+            lyricsWidgetEntries = null
+            lockScreenLyricsDescription.value = null
+            if (widgetInstalled) {
+                LyricsWidgetState.update(
+                    context = this,
+                    songId = null,
+                    title = null,
+                    artist = null,
+                    artUrl = null,
+                    lineKey = null,
+                    previous = "",
+                    current = "Play a song to see its lyrics here",
+                    next = "",
+                    progress = null,
+                    sungWordsOverride = null,
+                    playing = false,
+                )
+            }
+            return
+        }
+
+        val artist = song.artists.joinToString(", ") { it.displayName }
+        if (lyricsWidgetTrackId != song.id) {
+            lyricsWidgetTrackId = song.id
+            lyricsWidgetRawText = null
+            lyricsWidgetEntries = null
+            lyricsWidgetFetchJob?.cancel()
+            lyricsWidgetFetchJob = serviceScope.launch(Dispatchers.IO) {
+                val raw = runCatching {
+                    lyricsRepository.getLyrics(
+                        videoId = song.id,
+                        title = song.title,
+                        artist = artist,
+                        duration = song.duration,
+                        album = song.album?.name,
+                    )?.lyrics
+                }.getOrNull()
+                if (lyricsWidgetTrackId == song.id) {
+                    lyricsWidgetRawText = raw
+                    lyricsWidgetEntries = raw?.let(LyricsUtils::parseLyrics)
+                    withContext(Dispatchers.Main.immediate) { updateLyricsWidget() }
+                }
+            }
+        }
+
+        val rawText = lyricsWidgetRawText
+        val parsed = lyricsWidgetEntries
+        val position = (media3Player?.currentPosition ?: player.getRealtimePositionMs()).coerceAtLeast(0L) +
+            if (player.isPlaying.value) 250L else 0L
+        val synced = parsed.orEmpty().filter { !it.isBackground && it.text.isNotBlank() }.sortedBy { it.time }
+
+        val lineKey: Any
+        val previous: String
+        val current: String
+        val next: String
+        var progress: Float? = null
+        var sungWords: Int? = null
+
+        when {
+            parsed == null -> {
+                lineKey = song.id to "loading"
+                previous = ""
+                current = "…"
+                next = ""
+            }
+            rawText.isNullOrBlank() || synced.isEmpty() -> {
+                val plainLines = parsed.filter { !it.isBackground && it.text.isNotBlank() }.map { it.text }
+                lineKey = song.id to "plain"
+                previous = ""
+                current = plainLines.firstOrNull() ?: "No lyrics for this song"
+                next = plainLines.getOrNull(1).orEmpty()
+            }
+            !LyricsUtils.hasPlaybackTiming(synced) -> {
+                lineKey = song.id to "plain"
+                previous = ""
+                current = synced.firstOrNull()?.text ?: "No lyrics for this song"
+                next = synced.getOrNull(1)?.text.orEmpty()
+            }
+            else -> {
+                val offset = lyricsRepository.getLyricsOffset(song.id)
+                val lyricPosition = LyricsUtils.lyricsPositionForOffset(position, offset)
+                val index = LyricsUtils.findCurrentLineIndex(synced, lyricPosition)
+                if (index < 0) {
+                    lineKey = song.id to -1
+                    previous = ""
+                    current = "♪"
+                    next = synced.firstOrNull()?.text.orEmpty()
+                    progress = 0f
+                    sungWords = 0
+                } else {
+                    val entry = synced[index]
+                    val start = entry.time
+                    val end = LyricsUtils.getLineEndTime(entry, synced.getOrNull(index + 1), 5_000L)
+                    val lineDuration = (end - start).coerceIn(500L, 8_000L)
+                    val wordCount = Regex("\\S+").findAll(entry.text).count()
+                    sungWords = entry.words
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.count { lyricPosition >= (it.startTime * 1_000.0).toLong() }
+                        ?.coerceIn(0, wordCount)
+                    progress = ((lyricPosition - start).toFloat() / (lineDuration * 0.85f)).coerceIn(0f, 1f)
+                    lineKey = song.id to index
+                    previous = synced.getOrNull(index - 1)?.text.orEmpty()
+                    current = entry.text.ifBlank { "♪" }
+                    next = synced.getOrNull(index + 1)?.text.orEmpty()
+                }
+            }
+        }
+
+        lockScreenLyricsDescription.value = current.takeIf { lockScreenEnabled && it.isNotBlank() }
+        if (widgetInstalled) {
+            LyricsWidgetState.update(
+                context = this,
+                songId = song.id,
+                title = song.title,
+                artist = artist,
+                artUrl = song.thumbnail,
+                lineKey = lineKey,
+                previous = previous,
+                current = current,
+                next = next,
+                progress = progress,
+                sungWordsOverride = sungWords,
+                playing = player.isPlaying.value,
+            )
+        }
     }
 
     private fun toggleFavorite() {
