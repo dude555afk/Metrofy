@@ -358,6 +358,7 @@ class MediaSessionPlayer(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
     private val awaitLikes: suspend () -> Unit = {},
     private val extendPlaylistBeforeSkip: () -> Boolean = { false },
+    private val lockScreenLyricsDescription: StateFlow<String?> = MutableStateFlow(null),
 ) : Player {
     companion object {
         const val TAG = "MediaSessionPlayer"
@@ -454,6 +455,11 @@ class MediaSessionPlayer(
 
     init {
         musicPlayer.addPlayerListener(musicPlayerListener)
+        scope.launch {
+            lockScreenLyricsDescription.distinctUntilChanged().collect {
+                listeners.forEach { it.onMediaMetadataChanged(getMediaMetadata()) }
+            }
+        }
         scope.launch {
             combine(musicPlayer.playbackSpeed, musicPlayer.playbackPitch, ::PlaybackParameters)
                 .distinctUntilChanged()
@@ -808,7 +814,9 @@ class MediaSessionPlayer(
                         ?.id
                         ?.let(SongLikeState::isLiked) == true,
                 ),
-            )?.build() ?: MediaMetadata.EMPTY
+            )
+            ?.setDescription(lockScreenLyricsDescription.value)
+            ?.build() ?: MediaMetadata.EMPTY
 
     override fun getPlaylistMetadata(): MediaMetadata = MediaMetadata.EMPTY
 
