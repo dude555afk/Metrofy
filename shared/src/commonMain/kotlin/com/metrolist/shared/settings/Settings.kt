@@ -185,6 +185,7 @@ import com.metrolist.shared.constants.ShowExpressiveMiniPlayerPreviousButtonKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerProgressKey
 import com.metrolist.shared.constants.ShowPlayRandomButtonKey
 import com.metrolist.shared.constants.ShufflePlaylistFirstKey
+import com.metrolist.shared.constants.LockScreenLyricsKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerSubscribeButtonKey
 import com.metrolist.shared.constants.ShowLyricsOnPlayerKey
 import com.metrolist.shared.constants.ShowMiniPlayerLikeButtonKey
@@ -485,6 +486,7 @@ class Settings(
     var useLegacyShuffle by preference(UseLegacyShuffleKey, true)
     var rememberShuffleAndRepeat by preference(true)
     var shufflePlaylistFirst by preference(ShufflePlaylistFirstKey, false)
+    var lockScreenLyrics by preference(LockScreenLyricsKey, false)
     var shuffleEnabled by preference(false)
     var androidAutoTargetPlaylist by preference(AndroidAutoTargetPlaylistKey, "")
     var androidAutoPinnedPlaylistsJson by preference(AndroidAutoPinnedPlaylistsJsonKey, "[]")
