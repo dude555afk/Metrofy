@@ -351,6 +351,12 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 checked = settings.rememberShuffleAndRepeat,
             ) { settings.rememberShuffleAndRepeat = it }
             switch(
+                id = "shufflePlaylistFirst",
+                title = stringResource(Res.string.shuffle_playlist_first),
+                description = stringResource(Res.string.shuffle_playlist_first_desc),
+                checked = settings.shufflePlaylistFirst,
+            ) { settings.shufflePlaylistFirst = it }
+            switch(
                 id = "autoDownloadOnLike",
                 title = stringResource(Res.string.auto_download_on_like),
                 checked = settings.autoDownloadOnLike,

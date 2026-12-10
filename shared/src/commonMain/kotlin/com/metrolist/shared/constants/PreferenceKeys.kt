@@ -29,6 +29,8 @@ val ShowPlayerCastButtonKey = "showPlayerCastButton"
 val ShowPlayerVideoButtonKey = "showPlayerVideoButton"
 
 val HiddenHomeItemsJsonKey = "hiddenHomeItemsJson"
+val ShowPlayRandomButtonKey = "showPlayRandomButton"
+val ShufflePlaylistFirstKey = "shufflePlaylistFirst"
 val HiddenLibraryUndoHintShownKey = "hiddenLibraryUndoHintShown"
 val HiddenHomeUndoHintShownKey = "hiddenHomeUndoHintShown"
 val BlockedArtistsUndoHintShownKey = "blockedArtistsUndoHintShown"

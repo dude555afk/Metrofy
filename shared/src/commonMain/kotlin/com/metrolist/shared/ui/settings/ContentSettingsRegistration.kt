@@ -258,6 +258,14 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 description = stringResource(Res.string.song_share_link_description),
             ) { settings.songShareLink = it }
         }
+        group("homeActions", stringResource(Res.string.settings_home_sections)) {
+            switch(
+                id = "showPlayRandomButton",
+                title = stringResource(Res.string.show_play_random_button),
+                description = stringResource(Res.string.show_play_random_button_desc),
+                checked = settings.showPlayRandomButton,
+            ) { settings.showPlayRandomButton = it }
+        }
         group(
             "autoPlaylists",
             stringResource(Res.string.appearance_auto_playlists),

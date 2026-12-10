@@ -114,6 +114,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.settings.LibraryFilterType
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
@@ -161,7 +162,8 @@ fun HomeScreen(
 ) {
     val playerNotReadyText = stringResource(Res.string.player_not_ready)
     val noPlayableItemsText = stringResource(Res.string.no_playable_items)
-    val shuffleText = stringResource(Res.string.shuffle)
+    val playRandomText = stringResource(Res.string.play_random)
+    val showPlayRandomButton = Settings.shared.showPlayRandomButton
 
     val rootActive = LocalRootContentActive.current
     val context = LocalContext.current
@@ -244,20 +246,28 @@ fun HomeScreen(
     val initialTvFocusRequester = remember { FocusRequester() }
     RequestTvFocus(initialTvFocusRequester, enabled = rootActive && !showTopRefreshIndicator)
 
-    fun shuffleHomeContent() {
+    fun playRandomHomeContent() {
         if (playerConnection == null) {
             Toast.makeText(context, playerNotReadyText, Toast.LENGTH_SHORT).show()
             return
         }
         val songs = uiState.loadedHomeSongs().filter(isHomeItemEnabled)
-        if (songs.isEmpty()) {
-            Toast.makeText(context, noPlayableItemsText, Toast.LENGTH_SHORT).show()
+        val luckySong = songs.randomOrNull()
+        if (luckySong != null) {
+            playerConnection.startRadio(luckySong)
             return
         }
-        playerConnection.shuffleQueue(
-            songs,
-            queueTitle = shuffleText,
-        )
+        val spotifyTrack = spotifyBrowseState.homeTopTracks.randomOrNull()
+        if (spotifyTrack != null) {
+            scope.launch {
+                val queue = SpotifyQueue(spotifyTrack, spotifyMapper, spotifyRecommendations).load()
+                if (queue.isNotEmpty()) {
+                    playerConnection.playQueue(queue, queueTitle = playRandomText, finite = true, startVideo = false)
+                }
+            }
+        } else {
+            Toast.makeText(context, noPlayableItemsText, Toast.LENGTH_SHORT).show()
+        }
     }
 
     val homeContent: @Composable () -> Unit = {
@@ -502,14 +512,18 @@ fun HomeScreen(
                             contentDescription = stringResource(Res.string.recognize_music),
                         )
                     }
-                    FloatingActionButton(
-                        onClick = ::shuffleHomeContent,
-                        shape = RoundedCornerShape(12.dp),
+                    if (showPlayRandomButton &&
+                        (uiState.loadedHomeSongs().any(isHomeItemEnabled) || spotifyBrowseState.homeTopTracks.isNotEmpty())
                     ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Rounded.Shuffle,
-                            contentDescription = stringResource(Res.string.shuffle),
-                        )
+                        FloatingActionButton(
+                            onClick = ::playRandomHomeContent,
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = MetrolistIcons.Rounded.Shuffle,
+                                contentDescription = playRandomText,
+                            )
+                        }
                     }
                 }
             }

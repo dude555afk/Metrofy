@@ -185,6 +185,7 @@ import java.io.IOException
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeoutException
+import kotlin.math.ln
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import android.provider.Settings as AndroidSettings
@@ -303,6 +304,7 @@ class MusicService :
         private set
     private var mediaSession: MediaLibrarySession? = null
     private val playbackCommandEvents = MutableStateFlow(0L)
+    private var originalQueueSize = 0
     internal val playbackCommands = playbackCommandEvents.asStateFlow()
     internal val playbackCommandGeneration: Long get() = playbackCommandEvents.value
     private lateinit var playbackRestoreJob: Job
@@ -666,6 +668,7 @@ class MusicService :
         observeAndroidAutoConnection()
         setupMediaSession()
         observePlaybackEvents()
+        observeSmartShuffle()
         observeCastState()
         listeningHistory.start()
 
@@ -2992,6 +2995,7 @@ class MusicService :
             startPlaying,
             startVideo,
         )
+        originalQueueSize = player.songQueue.value.size
     }
 
     fun playSongRadio(
@@ -3243,6 +3247,118 @@ class MusicService :
             throw IllegalArgumentException(message)
         }
         return songs
+    }
+
+    private fun observeSmartShuffle() {
+        serviceScope.launch {
+            combine(_shuffleModeEnabled, player.queueState) { enabled, queue -> enabled to queue.entries.size }
+                .distinctUntilChanged()
+                .collect { (enabled, size) ->
+                    if (enabled && size > 1) applySmartShuffle()
+                }
+        }
+    }
+
+    private suspend fun applySmartShuffle() {
+        val queueState = player.queueState.value
+        val entries = queueState.entries
+        val currentIndex = queueState.currentIndex
+        if (currentIndex !in entries.indices) return
+
+        val currentArtist = primaryShuffleArtist(entries[currentIndex].song)
+        val played = (0 until currentIndex).toList()
+        val remaining = (currentIndex + 1 until entries.size).toList()
+        val snapshot = player.queueSnapshots.value
+        val mixedRemaining =
+            if (Settings.shared.shufflePlaylistFirst && originalQueueSize > 0 && originalQueueSize < entries.size) {
+                val originalIndices = remaining.filter {
+                    snapshot.originalIndices.getOrNull(it)?.let { index -> index < originalQueueSize } == true
+                }
+                val addedIndices = remaining.filterNot { it in originalIndices }
+                val firstGroup = smartShuffleIndices(originalIndices, listOf(currentArtist), entries)
+                val nextArtist = firstGroup.lastOrNull()?.let { primaryShuffleArtist(entries[it].song) } ?: currentArtist
+                firstGroup + smartShuffleIndices(addedIndices, listOf(nextArtist), entries)
+            } else {
+                smartShuffleIndices(remaining, listOf(currentArtist), entries)
+            }
+
+        val order = played + currentIndex + mixedRemaining
+        val latest = player.queueState.value
+        if (latest.currentIndex == currentIndex &&
+            latest.entries.map { it.key } == entries.map { it.key } &&
+            order.size == entries.size &&
+            order.toSet().size == entries.size
+        ) {
+            player.reorderQueue(order)
+        }
+    }
+
+    private suspend fun smartShuffleIndices(
+        indices: List<Int>,
+        lastArtists: List<String>,
+        entries: List<com.metrolist.shared.playback.MusicQueueEntry>,
+    ): List<Int> {
+        if (indices.size < 2) return indices
+
+        val ids = indices.map { entries[it].song.id }.distinct()
+        val songStats =
+            withContext(Dispatchers.IO) {
+                runCatching { database.dao().getSongsByIds(ids).associateBy { it.song.id } }
+                    .getOrDefault(emptyMap())
+            }
+        val artistByIndex = indices.associateWith { primaryShuffleArtist(entries[it].song) }
+        val remainingByArtist = HashMap<String, Int>()
+        artistByIndex.values.forEach { artist ->
+            remainingByArtist[artist] = (remainingByArtist[artist] ?: 0) + 1
+        }
+
+        val largestShare = (remainingByArtist.values.maxOrNull() ?: 0).toFloat() / indices.size
+        val spacingWindow = if (largestShare > 0.34f) 1 else 2
+        val recentArtists = ArrayDeque(lastArtists.takeLast(spacingWindow))
+        val pool = indices.toMutableList()
+        val result = ArrayList<Int>(indices.size)
+
+        while (pool.isNotEmpty()) {
+            val candidates = pool.filter { artistByIndex[it] !in recentArtists }.ifEmpty { pool }
+            val weights = candidates.map { index ->
+                val artist = artistByIndex[index] ?: "unknown:$index"
+                val song = songStats[entries[index].song.id]?.song
+                val tasteWeight = 1.0 +
+                    (if (song?.liked == true) 1.5 else 0.0) +
+                    ln(1.0 + ((song?.totalPlayTime ?: 0L).coerceAtLeast(0L) / 60_000.0)) * 0.5
+                tasteWeight * Math.pow((remainingByArtist[artist] ?: 1).toDouble(), 1.5)
+            }
+
+            var randomWeight = kotlin.random.Random.nextDouble() * weights.sum()
+            var selected = candidates.last()
+            for (candidateIndex in candidates.indices) {
+                randomWeight -= weights[candidateIndex]
+                if (randomWeight <= 0.0) {
+                    selected = candidates[candidateIndex]
+                    break
+                }
+            }
+
+            result += selected
+            pool.remove(selected)
+            val selectedArtist = artistByIndex[selected] ?: "unknown:$selected"
+            remainingByArtist[selectedArtist] =
+                ((remainingByArtist[selectedArtist] ?: 1) - 1).coerceAtLeast(0)
+            recentArtists.addLast(selectedArtist)
+            while (recentArtists.size > spacingWindow) recentArtists.removeFirst()
+        }
+        return result
+    }
+
+    private fun primaryShuffleArtist(song: SongItem): String {
+        val artist = song.artists.firstOrNull()?.name.orEmpty()
+        val primary = artist
+            .split(" & ", ", ", " feat", " ft.", " x ", " X ", " and ")
+            .firstOrNull()
+            ?.trim()
+            ?.lowercase()
+            .orEmpty()
+        return primary.ifBlank { "unknown:${song.id}" }
     }
 
     private fun showPlaybackErrorToast(reason: String) {

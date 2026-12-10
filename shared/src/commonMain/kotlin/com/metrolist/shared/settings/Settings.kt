@@ -183,6 +183,8 @@ import com.metrolist.shared.constants.ShowExpressiveMiniPlayerPlayPauseButtonKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerPlaylistButtonKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerPreviousButtonKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerProgressKey
+import com.metrolist.shared.constants.ShowPlayRandomButtonKey
+import com.metrolist.shared.constants.ShufflePlaylistFirstKey
 import com.metrolist.shared.constants.ShowExpressiveMiniPlayerSubscribeButtonKey
 import com.metrolist.shared.constants.ShowLyricsOnPlayerKey
 import com.metrolist.shared.constants.ShowMiniPlayerLikeButtonKey
@@ -482,6 +484,7 @@ class Settings(
     var persistentShuffleAcrossQueues by preference(false)
     var useLegacyShuffle by preference(UseLegacyShuffleKey, true)
     var rememberShuffleAndRepeat by preference(true)
+    var shufflePlaylistFirst by preference(ShufflePlaylistFirstKey, false)
     var shuffleEnabled by preference(false)
     var androidAutoTargetPlaylist by preference(AndroidAutoTargetPlaylistKey, "")
     var androidAutoPinnedPlaylistsJson by preference(AndroidAutoPinnedPlaylistsJsonKey, "[]")
@@ -979,6 +982,7 @@ class Settings(
     var hiddenLibraryPlaylistsJson by preference("[]")
     var hiddenHomeItemsJson by preference(HiddenHomeItemsJsonKey, "[]")
 
+    var showPlayRandomButton by preference(ShowPlayRandomButtonKey, true)
     var homeSectionVisibility by preference("")
     var lastHomePageJson by blobPreference("lastHomePageJson")
 
@@ -1529,7 +1533,6 @@ internal val retiredPortableSettingTypes =
         "discordRpcButton1Visible" to SettingType.BOOLEAN,
         "discordRpcButton2Visible" to SettingType.BOOLEAN,
         "topListLength" to SettingType.FLOAT,
-        "shufflePlaylistFirst" to SettingType.BOOLEAN,
         "librarySortMode" to SettingType.INT,
         "editPlaylistViewType" to SettingType.INT,
         "sideMenuWelcomeSeen" to SettingType.BOOLEAN,

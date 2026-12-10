@@ -2992,6 +2992,11 @@
     <!-- Translators: Turning this setting off selects the KMP shuffle behavior. -->
     <string name="legacy_shuffle_desc">Legacy shuffle puts the current song first and also shuffles played songs. Turn it off to shuffle only upcoming songs. Entries marked as auto-mix or recommendations keep their order in both modes.</string>
     <!-- Translators: Heading for persistent shuffle in the settings. -->
+    <string name="show_play_random_button">Show play random button</string>
+    <string name="show_play_random_button_desc">Show the play random button on the home screen</string>
+    <string name="play_random">Play random</string>
+    <string name="shuffle_playlist_first">Shuffle playlist first</string>
+    <string name="shuffle_playlist_first_desc">Keep original playlist tracks ahead of tracks added to the queue</string>
     <string name="persistent_shuffle_title">Persistent shuffle</string>
     <!-- Translators: Supporting text beneath the persistent shuffle option in the settings. -->
     <string name="persistent_shuffle_desc">Keep shuffle enabled when starting new songs or playlists</string>
