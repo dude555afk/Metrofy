@@ -2685,8 +2685,8 @@ class MusicService :
                 }.getOrNull()
                 val offset = runCatching { lyricsRepository.getLyricsOffset(song.id) }.getOrDefault(0)
                 if (lyricsWidgetTrackId == song.id) {
-                    lyricsWidgetRawText = raw
-                    lyricsWidgetEntries = raw?.let(LyricsUtils::parseLyrics)
+                    lyricsWidgetRawText = raw.orEmpty()
+                    lyricsWidgetEntries = raw?.let(LyricsUtils::parseLyrics) ?: emptyList()
                     lyricsWidgetOffset = offset
                     withContext(Dispatchers.Main.immediate) { updateLyricsWidget() }
                 }
