@@ -307,6 +307,7 @@ class MusicService :
     private var lyricsWidgetTrackId: String? = null
     private var lyricsWidgetRawText: String? = null
     private var lyricsWidgetEntries: List<LyricsEntry>? = null
+    private var lyricsWidgetOffset = 0
 
     lateinit var player: AndroidPlaybackPlayer
         private set
@@ -2670,6 +2671,7 @@ class MusicService :
             lyricsWidgetTrackId = song.id
             lyricsWidgetRawText = null
             lyricsWidgetEntries = null
+            lyricsWidgetOffset = 0
             lyricsWidgetFetchJob?.cancel()
             lyricsWidgetFetchJob = serviceScope.launch(Dispatchers.IO) {
                 val raw = runCatching {
@@ -2681,9 +2683,11 @@ class MusicService :
                         album = song.album?.name,
                     )?.lyrics
                 }.getOrNull()
+                val offset = runCatching { lyricsRepository.getLyricsOffset(song.id) }.getOrDefault(0)
                 if (lyricsWidgetTrackId == song.id) {
                     lyricsWidgetRawText = raw
                     lyricsWidgetEntries = raw?.let(LyricsUtils::parseLyrics)
+                    lyricsWidgetOffset = offset
                     withContext(Dispatchers.Main.immediate) { updateLyricsWidget() }
                 }
             }
@@ -2723,8 +2727,7 @@ class MusicService :
                 next = synced.getOrNull(1)?.text.orEmpty()
             }
             else -> {
-                val offset = lyricsRepository.getLyricsOffset(song.id)
-                val lyricPosition = LyricsUtils.lyricsPositionForOffset(position, offset)
+                val lyricPosition = LyricsUtils.lyricsPositionForOffset(position, lyricsWidgetOffset)
                 val index = LyricsUtils.findCurrentLineIndex(synced, lyricPosition)
                 if (index < 0) {
                     lineKey = song.id to -1
