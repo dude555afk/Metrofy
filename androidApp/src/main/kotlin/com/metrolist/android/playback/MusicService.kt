@@ -86,6 +86,9 @@ import com.metrolist.shared.cast.forQueueEntry
 import com.metrolist.shared.cast.isPlayableOn
 import com.metrolist.shared.cast.shouldHandleCastPlaybackEnd
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.android.playback.alarm.MusicAlarmScheduler
+import com.metrolist.android.playback.alarm.MusicAlarmStore
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.repository.LyricsRepository
@@ -269,6 +272,10 @@ class MusicService :
         private const val TAG = "MusicService"
         private const val MUSIC_VIDEO_TAG = "MusicVideo"
         const val ACTION_OPEN_PLAYER = "action_open_player"
+        const val ACTION_ALARM_TRIGGER = "com.metrolist.music.action.ALARM_TRIGGER"
+        const val EXTRA_ALARM_ID = "extra_alarm_id"
+        const val EXTRA_ALARM_PLAYLIST_ID = "extra_alarm_playlist_id"
+        const val EXTRA_ALARM_RANDOM_SONG = "extra_alarm_random_song"
         const val ACTION_REFRESH_AUTOMOTIVE_LIBRARY = "action_refresh_automotive_library"
         private const val HEALTHY_PLAYBACK_THRESHOLD_MS = 30_000L
         private const val MAX_HEALTHY_REQUEST_HISTORY = 64
@@ -1150,6 +1157,33 @@ class MusicService :
                     }
                 }
         }
+    }
+
+    private fun handleAlarmTrigger(intent: Intent) {
+        val alarmId = intent.getStringExtra(EXTRA_ALARM_ID).orEmpty()
+        val playlistId = intent.getStringExtra(EXTRA_ALARM_PLAYLIST_ID).orEmpty()
+        val randomSong = intent.getBooleanExtra(EXTRA_ALARM_RANDOM_SONG, false)
+        serviceScope.launch {
+            try {
+                withContext(Dispatchers.IO) { MusicAlarmScheduler.scheduleFromPreferences(this@MusicService) }
+                if (playlistId.isBlank()) { disableAlarm(alarmId); return@launch }
+                val songs = withContext(Dispatchers.IO) { database.dao().playlistSongs(playlistId).first().map { it.toSongItem() } }
+                if (songs.isEmpty()) { disableAlarm(alarmId); return@launch }
+                val title = withContext(Dispatchers.IO) { database.dao().playlist(playlistId).first()?.title }
+                val alarmQueue = if (randomSong && songs.size > 1) {
+                    val first = songs.indices.random()
+                    buildList { add(songs[first]); songs.forEachIndexed { index, song -> if (index != first) add(song) } }
+                } else songs
+                playQueue(songs = alarmQueue, startIndex = 0, queueTitle = title, finite = true, startPlaying = true)
+            } catch (error: CancellationException) { throw error }
+            catch (error: Exception) { Timber.tag(TAG).e(error, "Failed to start scheduled music alarm") }
+        }
+    }
+
+    private suspend fun disableAlarm(alarmId: String) {
+        if (alarmId.isBlank()) return
+        val updated = MusicAlarmStore.load(this).map { if (it.id == alarmId) it.copy(enabled = false, nextTriggerAt = -1L) else it }
+        MusicAlarmScheduler.scheduleAll(this, updated)
     }
 
     private fun setupNotificationChannel() {
@@ -2507,7 +2541,7 @@ class MusicService :
         flags: Int,
         startId: Int,
     ): Int {
-        val foregroundStart = requiresPlaybackForegroundStart(intent)
+        val foregroundStart = requiresPlaybackForegroundStart(intent) || intent?.action == ACTION_ALARM_TRIGGER
         if (foregroundStart) {
             try {
                 setupNotificationChannel()
@@ -2537,6 +2571,7 @@ class MusicService :
         }
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
+            ACTION_ALARM_TRIGGER -> handleAlarmTrigger(intent)
             LyricsWidget.ACTION_PLAY_PAUSE -> {
                 if (media3Player?.playWhenReady == true) media3Player?.pause() else media3Player?.play()
             }

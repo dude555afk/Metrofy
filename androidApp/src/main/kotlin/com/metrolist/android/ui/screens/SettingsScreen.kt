@@ -54,6 +54,7 @@ import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.screens.settings.AndroidAboutScreen
+import com.metrolist.android.ui.screens.settings.MusicAlarmSettingsScreen
 import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
 import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
 import com.metrolist.android.ui.screens.settings.DevtoolsSettingsScreen
@@ -357,6 +358,7 @@ fun SettingsScreen(
                 add(SettingsPageId.PLAYBACK_BENCHMARK)
             }
             add(SettingsPageId.ANDROID_AUTO)
+            add(SettingsPageId.MUSIC_ALARM)
             add(SettingsPageId.SPOTIFY)
         }
 
@@ -501,6 +503,7 @@ fun SettingsScreen(
                             LocalViewModelStoreOwner provides rememberViewModelStoreOwner(page, pageViewModels),
                         ) {
                             when (page) {
+                                SettingsPageId.MUSIC_ALARM -> MusicAlarmSettingsScreen(onBack)
                                 SettingsPageId.SPOTIFY -> {
                                 com.metrolist.android.spotify.SpotifySettingsScreen(onBack)
                             }

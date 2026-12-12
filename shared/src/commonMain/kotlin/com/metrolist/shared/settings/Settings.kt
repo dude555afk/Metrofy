@@ -14,6 +14,13 @@ import com.metrolist.shared.api.lyrics.AiProviderPresets
 import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.backup.AutoBackupFrequency
 import com.metrolist.shared.constants.ActiveLyricsTextPositionKey
+import com.metrolist.shared.constants.AlarmEnabledKey
+import com.metrolist.shared.constants.AlarmHourKey
+import com.metrolist.shared.constants.AlarmMinuteKey
+import com.metrolist.shared.constants.AlarmPlaylistIdKey
+import com.metrolist.shared.constants.AlarmRandomSongKey
+import com.metrolist.shared.constants.AlarmNextTriggerAtKey
+import com.metrolist.shared.constants.AlarmEntriesKey
 import com.metrolist.shared.constants.AiSlopBlocklistCacheKey
 import com.metrolist.shared.constants.AiSlopBlocklistUpdatedAtKey
 import com.metrolist.shared.constants.AndroidActiveFontIdKey
@@ -260,6 +267,7 @@ class Settings(
     private fun migrateInitialSettings() {
         migrateLegacySettings(settings)
         migrateAnimatedArtworkCacheSettings(settings)
+        migrateLegacyAiTranslationSettings()
         settings.getFloatOrNull(SliderTrackThicknessDpKey)?.let { thickness ->
             if (thickness !in 2f..10f) settings.putFloat(SliderTrackThicknessDpKey, thickness.coerceIn(2f, 10f))
         }
@@ -487,6 +495,13 @@ class Settings(
     var rememberShuffleAndRepeat by preference(true)
     var shufflePlaylistFirst by preference(ShufflePlaylistFirstKey, false)
     var lockScreenLyrics by preference(LockScreenLyricsKey, false)
+    var alarmEnabled by preference(AlarmEnabledKey, false)
+    var alarmHour by preference(AlarmHourKey, 7)
+    var alarmMinute by preference(AlarmMinuteKey, 0)
+    var alarmPlaylistId by preference(AlarmPlaylistIdKey, "")
+    var alarmRandomSong by preference(AlarmRandomSongKey, false)
+    var alarmNextTriggerAt by preference(AlarmNextTriggerAtKey, -1L)
+    var alarmEntries by preference(AlarmEntriesKey, "")
     var shuffleEnabled by preference(false)
     var androidAutoTargetPlaylist by preference(AndroidAutoTargetPlaylistKey, "")
     var androidAutoPinnedPlaylistsJson by preference(AndroidAutoPinnedPlaylistsJsonKey, "[]")
@@ -1013,6 +1028,24 @@ class Settings(
     var savedHeight by preference(720)
 
     // Read these non-reactive payloads on demand to avoid retaining a second copy in Compose state.
+    private fun migrateLegacyAiTranslationSettings() {
+        fun copyString(oldKey: String, newKey: String) {
+            if (!settings.hasKey(newKey) && settings.hasKey(oldKey)) settings.putString(newKey, settings.getString(oldKey, ""))
+        }
+        copyString("aiProvider", "lyricsAiProvider")
+        copyString("openRouterBaseUrl", "lyricsAiBaseUrl")
+        copyString("openRouterModel", "lyricsAiModel")
+        copyString("translateLanguage", "lyricsAiTargetLanguage")
+        copyString("translateMode", "lyricsAiTranslationMode")
+        copyString("aiSystemPrompt", "lyricsAiSystemPrompt")
+        copyString("deeplApiKey", "lyricsDeepLApiKey")
+        copyString("deeplFormality", "lyricsDeepLFormality")
+        if (!settings.hasKey("lyricsAiApiKeys") && settings.hasKey("openRouterApiKey")) {
+            val key = settings.getString("openRouterApiKey", "")
+            if (key.isNotBlank()) settings.putString("lyricsAiApiKeys", JsonObject(mapOf("OpenRouter" to JsonPrimitive(key))).toString())
+        }
+    }
+
     private fun blobPreference(key: String): ReadWriteProperty<Settings, String> {
         settingTypes[key] = SettingType.STRING
         return object : ReadWriteProperty<Settings, String> {

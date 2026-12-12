@@ -160,6 +160,13 @@ fun rememberMetrolistSettingsRegistry(
     }
 
     customPage(
+        SettingsPageId.MUSIC_ALARM,
+        "Music Alarm",
+        "Schedule a playlist to start playing automatically",
+        MetrolistIcons.Outlined.PlayArrow,
+        SettingsTone.GOLD,
+    )
+    customPage(
         SettingsPageId.SPOTIFY,
         "Spotify Integration",
         "Connect and manage your Spotify account",

@@ -72,3 +72,11 @@ Metrofy must not use MetrolistGroup's Sentry project or updater endpoints. Sentr
 - Persist successful automatic matches in the shared Room database and manual overrides in the existing `qobuzMatchOverrides` preference. Expose manual match correction from the player menu.
 - Qobuz settings and match-override changes invalidate the active stream and reload the current track so changes apply without an app restart.
 - Do not port Smart Shuffle, lyrics widgets, Lock-Screen Lyrics, Music Alarm, or AI services in Phase 2c.
+
+
+## Phase 3c: Music Alarm and AI lyrics services
+
+- Music Alarm is exposed from Settings → Player & Audio, matching Metrofy main's player-settings location. It supports multiple playlist alarms, random-song-first playback, exact-alarm fallback, and rescheduling after boot, time/time-zone changes, and app replacement.
+- Preserve main's alarm preference keys: `alarmEnabled`, `alarmHour`, `alarmMinute`, `alarmPlaylistId`, `alarmRandomSong`, `alarmNextTriggerAt`, and `alarmEntries`. Scheduled entries are mirrored into device-protected storage for pre-unlock boot rescheduling.
+- v14's shared `LyricsTranslationClient` / `AiProviderPresets` already provide DeepL, Mistral-compatible chat completions, and OpenRouter translation through Ktor. Keep that shared pipeline rather than introducing parallel Android-only OkHttp clients. Provider/model/API-key controls remain in the native Lyrics → AI Translation page. A one-time migration maps main's `aiProvider`, `openRouterApiKey`, `openRouterBaseUrl`, `openRouterModel`, `deeplApiKey`, `deeplFormality`, `translateLanguage`, `translateMode`, and `aiSystemPrompt` settings to v14's corresponding preferences. OpenRouter's old streaming helper is not part of the shared translation pipeline yet and is not silently substituted.
+- SponsorBlock, Quick Settings, PCM normalization, and release flavors remain Phase 3d.

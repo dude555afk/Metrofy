@@ -22,6 +22,8 @@
         android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -578,6 +580,16 @@
                 android:resource="@xml/turntable_widget_info" />
         </receiver>
 
+        <receiver android:name="com.metrolist.android.playback.alarm.MusicAlarmReceiver" android:enabled="true" android:exported="false" />
+        <receiver android:name="com.metrolist.android.playback.alarm.MusicAlarmRescheduleReceiver" android:directBootAware="true" android:enabled="true" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name="com.metrolist.android.widget.LyricsWidget"
             android:exported="true"

@@ -32,6 +32,7 @@ enum class SettingsPageId {
     APPEARANCE,
     APPEARANCE_NAVIGATION,
     PLAYER,
+    MUSIC_ALARM,
     PLAYER_QUEUE,
     CONTENT,
     CONTENT_HOME,

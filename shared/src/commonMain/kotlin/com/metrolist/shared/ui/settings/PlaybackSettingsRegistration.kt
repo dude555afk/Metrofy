@@ -292,6 +292,11 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
         }
+        group("alarm", "Music Alarm") {
+            navigation("musicAlarm", "Music Alarm", SettingsPageId.MUSIC_ALARM,
+                description = "Schedule a playlist to start playing automatically",
+                enabled = host.platform == SettingsPlatform.ANDROID)
+        }
         group("queue", stringResource(Res.string.queue)) {
             switch(
                 id = "legacyShuffle",
