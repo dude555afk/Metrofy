@@ -456,7 +456,7 @@ class MediaSessionPlayer(
     init {
         musicPlayer.addPlayerListener(musicPlayerListener)
         scope.launch {
-            lockScreenLyricsDescription.distinctUntilChanged().collect {
+            lockScreenLyricsDescription.collect {
                 listeners.forEach { it.onMediaMetadataChanged(getMediaMetadata()) }
             }
         }
