@@ -22,12 +22,16 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.Parameters
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.readUTF8Line
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -59,6 +63,12 @@ data class AiLyricsProbeResult(
     val detectionNeedsTranslation: Boolean? = null,
     val translatedSample: String? = null,
 )
+
+sealed interface LyricsTranslationStreamChunk {
+    data class Content(val text: String) : LyricsTranslationStreamChunk
+    data class Complete(val result: LyricsAiResult) : LyricsTranslationStreamChunk
+    data class Error(val message: String) : LyricsTranslationStreamChunk
+}
 
 class LyricsTranslationClient(
     private val httpClient: HttpClient = createHttpClient(),
@@ -194,6 +204,145 @@ class LyricsTranslationClient(
                     decisions.getOrPut(line) { LanguageDetector.hasForeignPassage(line, targetLanguage) }
                 },
             )
+        }
+
+    /**
+     * Streams OpenRouter lyrics output through the shared Ktor client. The result is
+     * emitted only after the final JSON has passed the same line-alignment checks used
+     * by the regular translation path.
+     */
+    fun streamOpenRouterLyrics(
+        lines: List<String>,
+        targetLanguage: String,
+        apiKey: String,
+        model: String,
+        mode: String = "Literal",
+        baseUrl: String = AiProviderPresets.find("OpenRouter")?.endpoint.orEmpty(),
+        systemPrompt: String = "",
+    ): Flow<LyricsTranslationStreamChunk> =
+        flow {
+            val sourceLines = lines.map { it.trimEnd() }
+            if (sourceLines.isEmpty() || sourceLines.all { it.isBlank() }) {
+                emit(LyricsTranslationStreamChunk.Error("No lyrics to translate"))
+                return@flow
+            }
+            val preset = AiProviderPresets.find("OpenRouter")
+            if (preset == null) {
+                emit(LyricsTranslationStreamChunk.Error("OpenRouter provider is not configured"))
+                return@flow
+            }
+            val effectiveModel = model.ifBlank { preset.defaultModel }
+            val endpoint = baseUrl.ifBlank { preset.endpoint }
+            validateAiCredentials("OpenRouter", apiKey, effectiveModel, endpoint)?.let {
+                emit(LyricsTranslationStreamChunk.Error(it.message ?: "OpenRouter credentials are invalid"))
+                return@flow
+            }
+
+            val lineCount = sourceLines.size
+            val inputJson = JsonArray(sourceLines.map { JsonPrimitive(it) }).toString()
+            val language = languageName(targetLanguage)
+            val userPrompt =
+                when (mode) {
+                    "Transcribed" ->
+                        "Transliterate the `lines` JSON array phonetically into $language script. Do not translate meaning. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
+                    "Romanized" ->
+                        "Romanize the `lines` JSON array into simple ASCII Latin script. Do not translate meaning. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
+                    else ->
+                        "Translate the `lines` JSON array to $language for synced song lyrics. Keep line order, repeated hooks, names, punctuation, and empty lines. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
+                }
+            val requestBody =
+                buildJsonObject {
+                    put("model", JsonPrimitive(effectiveModel))
+                    put(
+                        "messages",
+                        JsonArray(
+                            listOf(
+                                buildJsonObject {
+                                    put("role", JsonPrimitive("system"))
+                                    put(
+                                        "content",
+                                        JsonPrimitive(
+                                            systemPrompt.takeIf { it.isNotBlank() }
+                                                ?.replace("{lineCount}", lineCount.toString())
+                                                ?: defaultLyricsSystemPrompt(lineCount),
+                                        ),
+                                    )
+                                },
+                                buildJsonObject {
+                                    put("role", JsonPrimitive("user"))
+                                    put("content", JsonPrimitive(userPrompt))
+                                },
+                            ),
+                        ),
+                    )
+                    put("temperature", JsonPrimitive(0.1))
+                    put("max_tokens", JsonPrimitive((lineCount * 192 + 2048).coerceAtLeast(768)))
+                    put("stream", JsonPrimitive(true))
+                    put("response_format", buildJsonObject { put("type", JsonPrimitive("json_object")) })
+                    put(
+                        "reasoning",
+                        buildJsonObject {
+                            if (AiProviderPresets.openRouterOfflineModels.any { it.id == effectiveModel }) {
+                                put("enabled", JsonPrimitive(false))
+                            }
+                            put("exclude", JsonPrimitive(true))
+                        },
+                    )
+                }
+
+            try {
+                val response =
+                    httpClient.post(endpoint) {
+                        contentType(ContentType.Application.Json)
+                        aiTimeout()
+                        if (apiKey.isNotBlank()) header("Authorization", "Bearer ${apiKey.trim()}")
+                        header("HTTP-Referer", "https://github.com/MetrolistGroup/Metrolist")
+                        header("X-Title", "Metrolist")
+                        setBody(requestBody.toString())
+                    }
+                if (!response.status.isSuccess()) {
+                    val responseText = response.bodyAsText()
+                    emit(LyricsTranslationStreamChunk.Error("OpenRouter request failed (${response.status.value}): ${responseText.take(300)}"))
+                    return@flow
+                }
+
+                val accumulated = StringBuilder()
+                val channel = response.bodyAsChannel()
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val eventLine = channel.readUTF8Line() ?: break
+                    if (!eventLine.startsWith("data:")) continue
+                    val payload = eventLine.substringAfter("data:").trim()
+                    if (payload == "[DONE]") break
+                    val event = runCatching { Json.parseToJsonElement(payload).jsonObject }.getOrNull() ?: continue
+                    val chunk =
+                        event["choices"]?.jsonArray?.firstOrNull()
+                            ?.jsonObject?.get("delta")?.jsonObject
+                            ?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
+                    if (chunk.isNotEmpty()) {
+                        accumulated.append(chunk)
+                        emit(LyricsTranslationStreamChunk.Content(chunk))
+                    }
+                }
+
+                val translated =
+                    parseJsonLinePayload(accumulated.toString(), lineCount)
+                        ?.takeIf { linesAreAligned(sourceLines, it) }
+                if (translated == null) {
+                    emit(LyricsTranslationStreamChunk.Error("OpenRouter returned an incomplete or unaligned lyrics response"))
+                } else {
+                    emit(
+                        LyricsTranslationStreamChunk.Complete(
+                            if (mode == "Romanized") LyricsAiResult(romanizedLines = translated)
+                            else LyricsAiResult(translatedLines = translated),
+                        ),
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                emit(LyricsTranslationStreamChunk.Error(error.message ?: "OpenRouter streaming failed"))
+            }
         }
 
     private suspend fun translateWithAiProvider(
