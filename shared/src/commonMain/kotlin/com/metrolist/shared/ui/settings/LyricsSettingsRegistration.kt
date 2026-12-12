@@ -219,14 +219,6 @@ internal fun SettingsUiRegistryBuilder.registerLyricsSettings(host: SharedSettin
                     description = stringResource(Res.string.settings_lyrics_sources_overview),
                 )
             }
-            if (SettingsPageId.LYRICS_AI_TRANSLATION in host.availablePages) {
-                navigation(
-                    "aiTranslation",
-                    stringResource(Res.string.settings_ai_lyrics_translation),
-                    SettingsPageId.LYRICS_AI_TRANSLATION,
-                    description = stringResource(Res.string.settings_lyrics_translation_overview),
-                )
-            }
             if (SettingsPageId.LYRICS_ROMANIZATION in host.availablePages) {
                 navigation(
                     "romanization",

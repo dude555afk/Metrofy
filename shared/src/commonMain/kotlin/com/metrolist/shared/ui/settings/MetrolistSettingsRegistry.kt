@@ -251,8 +251,9 @@ fun rememberMetrolistSettingsRegistry(
     )
     builder.rootGroup(
         stringResource(Res.string.settings_playback),
-        SettingsPageId.PLAYER,
-        SettingsPageId.LYRICS,
+        *listOf(SettingsPageId.PLAYER, SettingsPageId.LYRICS, SettingsPageId.LYRICS_AI_TRANSLATION)
+            .filter { it == SettingsPageId.PLAYER || it == SettingsPageId.LYRICS || it in host.availablePages }
+            .toTypedArray(),
     )
     builder.rootGroup(stringResource(Res.string.settings_privacy_security), SettingsPageId.PRIVACY)
     builder.rootGroup(
