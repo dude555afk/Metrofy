@@ -61,7 +61,7 @@ suspend fun observeSponsorBlockVideoSkipping(
                 val segment = segments.segmentAt(position, duration.value)
                 val target = segment?.endMs
                 if (target == null) pendingTarget = null
-                if (playing && canSeek() && segment != null && target != pendingTarget) {
+                if (playing && canSeek() && segment != null && target != null && target != pendingTarget) {
                     pendingTarget = target
                     seekTo(target)
                     onSkipped(segment.category)
