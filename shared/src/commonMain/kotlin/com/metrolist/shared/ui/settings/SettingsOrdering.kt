@@ -17,7 +17,7 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
             }
 
             SettingsPageId.PLAYER -> {
-                listOf("audio", "sound", "video", "cast", "queue", "device")
+                listOf("audio", "sponsorBlock", "sound", "video", "cast", "queue", "device")
             }
 
             SettingsPageId.LYRICS -> {
@@ -82,7 +82,6 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "audioQuality",
                         "seekDuration",
                         "playbackSpeed",
-                        "sponsorBlockEnabled",
                         "skipSilence",
                         "skipSilenceInstant",
                         "autoSkipOnError",
@@ -90,6 +89,21 @@ internal fun List<SettingsGroupRegistration>.prioritized(page: SettingsPageId): 
                         "playbackPitch",
                         "varispeed",
                         "audioTrackPlaybackParams",
+                    )
+                }
+
+                SettingsPageId.PLAYER to "sponsorBlock" -> {
+                    listOf(
+                        "sponsorBlockEnabled",
+                        "sponsorBlockShowToast",
+                        "sponsorBlockCategory_sponsor",
+                        "sponsorBlockCategory_selfpromo",
+                        "sponsorBlockCategory_interaction",
+                        "sponsorBlockCategory_intro",
+                        "sponsorBlockCategory_outro",
+                        "sponsorBlockCategory_preview",
+                        "sponsorBlockCategory_music_offtopic",
+                        "sponsorBlockCategory_filler",
                     )
                 }
 

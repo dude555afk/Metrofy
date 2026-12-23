@@ -191,6 +191,11 @@ java {
 }
 
 val appVersion = providers.gradleProperty("appVersion").get()
+val applicationIdOverride = System.getenv("METROLIST_APPLICATION_ID")?.takeIf { it.isNotBlank() }
+val appNameOverride = System.getenv("METROLIST_APP_NAME")?.takeIf { it.isNotBlank() }
+val isMetrofyPreview = System.getenv("METROFY_PREVIEW_BUILD") == "true"
+val previewVersionCode = 34
+val previewVersionName = "0.8.9.7-preview.1"
 val bundledLanguageParser =
     DocumentBuilderFactory
         .newInstance()
@@ -236,19 +241,38 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.metrofy.app"
+        applicationId = applicationIdOverride ?: "com.metrofy.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 155
-        versionName = appVersion
+        versionCode = if (isMetrofyPreview) previewVersionCode else 155
+        versionName = if (isMetrofyPreview) previewVersionName else appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 
         buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
         buildConfigField("Boolean", "UPDATER_ENABLED", "false")
+        buildConfigField("Boolean", "METROFY_PREVIEW_BUILD", isMetrofyPreview.toString())
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${System.getenv("SPOTIFY_CLIENT_ID") ?: ""}\"")
         buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
+    }
+
+    flavorDimensions += "variant"
+    productFlavors {
+        create("foss") {
+            dimension = "variant"
+            isDefault = true
+            buildConfigField("Boolean", "CAST_AVAILABLE", "false")
+        }
+        create("gms") {
+            dimension = "variant"
+            buildConfigField("Boolean", "CAST_AVAILABLE", "true")
+        }
+        create("izzy") {
+            dimension = "variant"
+            buildConfigField("Boolean", "CAST_AVAILABLE", "false")
+            buildConfigField("Boolean", "UPDATER_ENABLED", "false")
+        }
     }
 
     val keystorePath = System.getenv("KEYSTORE_PATH") ?: ""
@@ -278,7 +302,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             ndk.debugSymbolLevel = "FULL"
-            manifestPlaceholders["appLabel"] = "Metrofy"
+            manifestPlaceholders["appLabel"] = appNameOverride ?: "Metrofy"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -291,12 +315,6 @@ android {
             applicationIdSuffix = ".benchmark"
             isDebuggable = false
             isProfileable = true
-            matchingFallbacks += "release"
-        }
-        // IzzyOnDroid ships updates itself and must not carry Sentry or Lyprio credentials.
-        create("izzy") {
-            initWith(getByName("release"))
-            buildConfigField("Boolean", "UPDATER_ENABLED", "false")
             matchingFallbacks += "release"
         }
         debug {
@@ -397,26 +415,41 @@ androidComponents {
 val composeStringsResource =
     "assets/composeResources/com.metrolist.shared.generated.resources/values/strings.commonMain.cvr"
 
-listOf("debug", "release", "benchmark", "izzy").forEach { variant ->
+listOf(
+    "FossDebug" to "foss/debug",
+    "GmsDebug" to "gms/debug",
+    "IzzyDebug" to "izzy/debug",
+    "FossRelease" to "foss/release",
+    "GmsRelease" to "gms/release",
+    "IzzyRelease" to "izzy/release",
+    "FossBenchmark" to "foss/benchmark",
+    "GmsBenchmark" to "gms/benchmark",
+    "IzzyBenchmark" to "izzy/benchmark",
+).forEach { (variant, outputPath) ->
     val verification =
-        tasks.register<VerifyComposeResourcesTask>("verify${variant.replaceFirstChar(Char::uppercaseChar)}ComposeResources") {
-            apkDirectory.set(layout.buildDirectory.dir("outputs/apk/$variant"))
+        tasks.register<VerifyComposeResourcesTask>("verify${variant}ComposeResources") {
+            apkDirectory.set(layout.buildDirectory.dir("outputs/apk/$outputPath"))
             resourcePath.set(composeStringsResource)
         }
     tasks.configureEach {
-        if (name == "assemble${variant.replaceFirstChar(Char::uppercaseChar)}") finalizedBy(verification)
+        if (name == "assemble$variant") finalizedBy(verification)
     }
 }
 
 // BuildType.initWith does not inherit variant-specific dependencies.
-configurations["benchmarkImplementation"].extendsFrom(configurations["releaseImplementation"])
+listOf("foss", "gms", "izzy").forEach { flavor ->
+    configurations["${flavor}BenchmarkImplementation"]
+        .extendsFrom(configurations["${flavor}ReleaseImplementation"])
+}
 
-configurations
-    .matching {
-        it.name in setOf("debugRuntimeClasspath", "releaseRuntimeClasspath", "benchmarkRuntimeClasspath", "izzyRuntimeClasspath")
-    }.configureEach {
+configurations.configureEach {
+    if (name.endsWith("RuntimeClasspath")) {
         exclude(group = "org.jetbrains.kotlin", module = "kotlin-reflect")
     }
+    if (name.startsWith("izzy") && name.endsWith("RuntimeClasspath")) {
+        exclude(group = "io.sentry", module = "sentry-android-ndk")
+    }
+}
 
 dependencies {
     implementation(project(":shared"))
@@ -467,6 +500,10 @@ dependencies {
 
     // Retain the release-only SDK classes required by the no-op/reporting source variants; runtime Sentry init is disabled.
     releaseImplementation(libs.sentry.android.ndk)
+
+    "gmsImplementation"(libs.media3.cast)
+    "gmsImplementation"(libs.mediarouter)
+    "gmsImplementation"(libs.cast.framework)
 
 
     androidTestImplementation(libs.androidx.test.runner)

@@ -1,0 +1,139 @@
+name: Metrofy Preview Release
+
+on:
+  push:
+    branches: [metrofy-v2]
+    paths:
+      - androidApp/src/main/kotlin/com/metrolist/android/ui/components/MiniPlayer.kt
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: metrofy-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PREVIEW_TAG: v0.8.9.7-preview.1
+  METROFY_PREVIEW_BUILD: "true"
+  METROLIST_APPLICATION_ID: com.metrofy.app.preview
+  METROLIST_APP_NAME: Metrofy Preview
+
+jobs:
+  build:
+    if: github.repository == 'dude555afk/Metrofy'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: foss
+            capitalized: Foss
+            asset: Metrofy-Preview.apk
+          - variant: gms
+            capitalized: Gms
+            asset: Metrofy-Preview-with-Google-Cast.apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          check-latest: true
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: ""
+      - name: Install Android SDK components
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install "platforms;android-37.1" "build-tools;37.0.0" "ndk;30.0.16248370"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare signing
+        id: signing
+        uses: ./.github/actions/prepare-android-signing
+        env:
+          KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH || secrets.KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - name: Require preview signing
+        env:
+          SIGNING_AVAILABLE: ${{ steps.signing.outputs.signing_available }}
+        run: test "$SIGNING_AVAILABLE" = "true"
+      - name: Build and lint preview
+        env:
+          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+          KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-configuration-cache --console=plain \
+            :androidApp:assemble${{ matrix.capitalized }}Release \
+            :androidApp:lint${{ matrix.capitalized }}Release \
+            --no-daemon --warning-mode summary
+      - name: Verify preview identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find "androidApp/build/outputs/apk/${{ matrix.variant }}/release" -maxdepth 1 -name '*.apk' -type f -print -quit)"
+          test -n "$apk"
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          "$signer" verify --verbose "$apk"
+          info="$("$aapt" dump badging "$apk" | head -n 1)"
+          echo "$info" | grep -F "name='com.metrofy.app.preview'"
+          echo "$info" | grep -F "versionName='0.8.9.7-preview.1'"
+          mkdir -p preview-output
+          cp "$apk" "preview-output/${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-${{ matrix.variant }}
+          path: preview-output/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: preview-*
+          path: preview-artifacts
+          merge-multiple: true
+      - name: Publish side-by-side prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s preview-artifacts/Metrofy-Preview.apk
+          test -s preview-artifacts/Metrofy-Preview-with-Google-Cast.apk
+          if gh release view "$PREVIEW_TAG" >/dev/null 2>&1; then
+            echo "::error::Prerelease $PREVIEW_TAG already exists; refusing to replace it."
+            exit 1
+          fi
+          cat > preview-notes.md <<'EOF'
+          ## Metrofy Preview
+          
+          - Package: com.metrofy.app.preview
+          - App name: Metrofy Preview
+          - Version: 0.8.9.7-preview.1 (build 34)
+          - In-app updates are disabled.
+
+          This preview installs alongside stable Metrofy and keeps separate app data.
+          EOF
+          gh release create "$PREVIEW_TAG" \
+            --title "Metrofy v0.8.9.7 Preview 1" \
+            --notes-file preview-notes.md \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            preview-artifacts/*.apk

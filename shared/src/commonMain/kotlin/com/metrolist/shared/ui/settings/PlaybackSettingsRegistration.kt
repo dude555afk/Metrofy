@@ -15,6 +15,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.constants.SPONSORBLOCK_ALL_CATEGORIES
 import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.Settings
@@ -94,7 +95,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 settings.audioQuality = it
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
-            if (host.platform != SettingsPlatform.IOS) {
+            if (host.platform == SettingsPlatform.DESKTOP) {
                 switch(
                     id = "sponsorBlockEnabled",
                     title = stringResource(Res.string.sponsorblock_podcasts),
@@ -220,6 +221,52 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                         val semitones = (value * 20).roundToInt() / 20f
                         settings.playbackPitch = semitonesToPlaybackPitch(semitones)
                         host.onFloatSettingChanged(SettingsChangeEffect.PLAYBACK_PITCH, settings.playbackPitch)
+                    }
+                }
+            }
+        }
+        if (host.platform == SettingsPlatform.ANDROID) {
+            val selectedSponsorBlockCategories =
+                settings.sponsorBlockCategories.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+            group("sponsorBlock", stringResource(Res.string.sponsorblock)) {
+                switch(
+                    id = "sponsorBlockEnabled",
+                    title = stringResource(Res.string.sponsorblock_enable),
+                    description = stringResource(Res.string.sponsorblock_enable_desc),
+                    checked = settings.sponsorBlockEnabled,
+                ) { settings.sponsorBlockEnabled = it }
+                switch(
+                    id = "sponsorBlockShowToast",
+                    title = stringResource(Res.string.sponsorblock_show_toast),
+                    description = stringResource(Res.string.sponsorblock_show_toast_desc),
+                    checked = settings.sponsorBlockShowToast,
+                    enabled = settings.sponsorBlockEnabled,
+                ) { settings.sponsorBlockShowToast = it }
+                SPONSORBLOCK_ALL_CATEGORIES.forEach { category ->
+                    val categoryLabel =
+                        stringResource(
+                            when (category) {
+                                "sponsor" -> Res.string.sponsorblock_category_sponsor
+                                "selfpromo" -> Res.string.sponsorblock_category_selfpromo
+                                "interaction" -> Res.string.sponsorblock_category_interaction
+                                "intro" -> Res.string.sponsorblock_category_intro
+                                "outro" -> Res.string.sponsorblock_category_outro
+                                "preview" -> Res.string.sponsorblock_category_preview
+                                "music_offtopic" -> Res.string.sponsorblock_category_music_offtopic
+                                else -> Res.string.sponsorblock_category_filler
+                            },
+                        )
+                    switch(
+                        id = "sponsorBlockCategory_$category",
+                        title = categoryLabel,
+                        checked = category in selectedSponsorBlockCategories,
+                        enabled = settings.sponsorBlockEnabled,
+                    ) { checked ->
+                        val current =
+                            settings.sponsorBlockCategories.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                        val updated = if (checked) current + category else current - category
+                        settings.sponsorBlockCategories =
+                            SPONSORBLOCK_ALL_CATEGORIES.filter { it in updated }.joinToString(",")
                     }
                 }
             }

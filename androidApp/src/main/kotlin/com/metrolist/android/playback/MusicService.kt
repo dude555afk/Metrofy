@@ -135,6 +135,7 @@ import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.observePlaybackCheckpoints
 import com.metrolist.shared.playback.shouldSkipAfterPlaybackFailure
 import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockSkipping
+import com.metrolist.shared.playback.sponsorblock.observeSponsorBlockVideoSkipping
 import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.BlockedContent
@@ -1286,6 +1287,33 @@ class MusicService :
                     player.seekTo(position, PlaybackSeekSource("sponsorblock"))
                 },
                 onSkipped = { PlaybackSnackbarEvents.emit(getString(R.string.sponsorblock_skipped)) },
+            )
+        }
+        serviceScope.launch {
+            observeSponsorBlockVideoSkipping(
+                currentSong = player.currentSong,
+                currentPosition = player.currentPosition,
+                duration = player.duration,
+                isPlaying = player.isPlaying,
+                enabled = snapshotFlow { Settings.shared.sponsorBlockEnabled },
+                categories = snapshotFlow { Settings.shared.sponsorBlockCategories },
+                canSeek = {
+                    Settings.shared.sponsorBlockEnabled && !castManager.state.value.isConnected &&
+                        !AndroidListenTogetherManager.isGuestPlaybackLocked && !AndroidDeviceConnect.manager.remote.isActive
+                },
+                seekTo = { position ->
+                    updatePendingRestorePosition(position)
+                    player.seekTo(position, PlaybackSeekSource("sponsorblock"))
+                },
+                onSkipped = { category ->
+                    if (Settings.shared.sponsorBlockShowToast) {
+                        Toast.makeText(
+                            this@MusicService,
+                            getString(R.string.sponsorblock_segment_skipped, category),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                },
             )
         }
         serviceScope.launch {

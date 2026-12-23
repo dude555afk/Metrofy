@@ -18,6 +18,11 @@ val DesktopWindowPositionKey = "desktopWindowPosition"
 val DesktopWindowPlacementKey = "desktopWindowPlacement"
 
 val SponsorBlockEnabledKey = "sponsorBlockEnabled"
+val SponsorBlockCategoriesKey = "sponsorBlockCategories"
+val SponsorBlockShowToastKey = "sponsorBlockShowToast"
+const val SPONSORBLOCK_DEFAULT_CATEGORIES = "music_offtopic"
+val SPONSORBLOCK_ALL_CATEGORIES =
+    listOf("sponsor", "selfpromo", "interaction", "intro", "outro", "preview", "music_offtopic", "filler")
 
 val SleepTimerDefaultMinutesKey = "sleepTimerDefaultMinutes"
 val SleepTimerDefaultFinishCurrentSongKey = "sleepTimerDefaultFinishCurrentSong"

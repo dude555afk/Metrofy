@@ -208,7 +208,10 @@ import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SongShareLinkKey
 import com.metrolist.shared.constants.SpeedDialArtworkRefreshTimesKey
 import com.metrolist.shared.constants.SpeedDialSurprisePinnedKey
+import com.metrolist.shared.constants.SponsorBlockCategoriesKey
 import com.metrolist.shared.constants.SponsorBlockEnabledKey
+import com.metrolist.shared.constants.SponsorBlockShowToastKey
+import com.metrolist.shared.constants.SPONSORBLOCK_DEFAULT_CATEGORIES
 import com.metrolist.shared.constants.SupportPromptDismissedKey
 import com.metrolist.shared.constants.SupportPromptLaunchThresholdKey
 import com.metrolist.shared.constants.SupportPromptLaunchesKey
@@ -478,7 +481,7 @@ class Settings(
         get() = isCanvasEnabled || enableAnimatedCovers
 
     var audioQuality by preference("AUTO")
-    var audioNormalization by preference(false)
+    var audioNormalization by preference(true)
     var loudnessLevel by preference(LoudnessLevelKey, LoudnessLevel.BALANCED)
     var volume by preference(0.7f)
 
@@ -513,6 +516,8 @@ class Settings(
     var crossfadeDuration by preference(10f)
     var crossfadeGapless by preference(true)
     var sponsorBlockEnabled by preference(SponsorBlockEnabledKey, false)
+    var sponsorBlockCategories by preference(SponsorBlockCategoriesKey, SPONSORBLOCK_DEFAULT_CATEGORIES)
+    var sponsorBlockShowToast by preference(SponsorBlockShowToastKey, false)
     var skipSilence by preference(false)
     var skipSilenceInstant by preference(false)
     var keepPausedOnSongChange by preference(KeepPausedOnSongChangeKey, false)
