@@ -4,7 +4,14 @@ on:
   push:
     branches: [metrofy-v2]
     paths:
-      - androidApp/src/main/kotlin/com/metrolist/android/ui/components/MiniPlayer.kt
+      - androidApp/**
+      - shared/**
+      - spotify/**
+      - gradle/**
+      - build.gradle.kts
+      - settings.gradle.kts
+      - gradle.properties
+      - .github/workflows/metrofy-preview-release.yml
   workflow_dispatch:
 
 permissions:

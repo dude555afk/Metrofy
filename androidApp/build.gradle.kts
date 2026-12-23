@@ -436,11 +436,7 @@ listOf(
     }
 }
 
-// BuildType.initWith does not inherit variant-specific dependencies.
-listOf("foss", "gms", "izzy").forEach { flavor ->
-    configurations["${flavor}BenchmarkImplementation"]
-        .extendsFrom(configurations["${flavor}ReleaseImplementation"])
-}
+// The benchmark build type inherits release dependencies through initWith().
 
 configurations.configureEach {
     if (name.endsWith("RuntimeClasspath")) {

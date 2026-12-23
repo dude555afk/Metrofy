@@ -54,7 +54,7 @@ internal fun parseSponsorBlockSegments(
         (it["videoID"] as? JsonPrimitive)?.contentOrNull?.equals(videoId, ignoreCase = true) == true
     }
     val segments = video?.get("segments") as? JsonArray ?: return emptyList()
-    return segments.mapNotNull { element ->
+    val parsed = segments.mapNotNull { element ->
         val segment = element as? JsonObject ?: return@mapNotNull null
         val category = (segment["category"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
         if (category !in categories || (segment["actionType"] as? JsonPrimitive)?.contentOrNull != "skip") {
@@ -70,6 +70,18 @@ internal fun parseSponsorBlockSegments(
         SponsorBlockSegment(category, (start * 1000).toLong(), (end * 1000).toLong())
             .takeIf { it.endMs > it.startMs }
     }.sortedBy { it.startMs }
+
+    // Collapse overlapping skip ranges so playback never re-enters a segment between adjacent skips.
+    val merged = mutableListOf<SponsorBlockSegment>()
+    parsed.forEach { segment ->
+        val previous = merged.lastOrNull()
+        if (previous != null && segment.startMs <= previous.endMs) {
+            merged[merged.lastIndex] = previous.copy(endMs = maxOf(previous.endMs, segment.endMs))
+        } else {
+            merged += segment
+        }
+    }
+    return merged
 }
 
 internal fun List<SponsorBlockSegment>.segmentAt(positionMs: Long, durationMs: Long): SponsorBlockSegment? =
